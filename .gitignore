@@ -1,0 +1,27 @@
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments and local configuration
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Build and coverage output
+/build/
+/dist/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+
+# Editor and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
