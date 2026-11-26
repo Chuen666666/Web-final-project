@@ -1,8 +1,8 @@
-AGENTS.md
 Version: 1.0
 Project Type: Collaborative Software Engineering / AI Emotion Analysis Platform
 Team Size: 4 members
 Status: Initial Development
+
 1. Project Overview
 
 This project is a collaborative, four-member software engineering project focused on developing a text-based emotion analysis platform.
@@ -51,7 +51,7 @@ AI agents must not treat undecided items as established project requirements.
 
 The following repository was provided as a technical reference:
 
-https://github.com/Chuen666666/EmotionalClassification_and_Math_DiscordBot
+<https://github.com/Chuen666666/EmotionalClassification_and_Math_DiscordBot>
 
 It may be used to understand or reference relevant technical implementations, particularly Python-based machine learning and BERT-related workflows.
 
@@ -65,7 +65,7 @@ Evaluate whether its implementation is appropriate for the actual project requir
 
 It is a reference, not a project specification.
 
-2. Core Development Principles
+1. Core Development Principles
 
 All contributors and AI agents must follow these principles:
 
@@ -84,7 +84,7 @@ AI agents should act as collaborative development assistants rather than simply 
 
 The goal is to develop a maintainable and extensible system that can evolve as the research topic and technical requirements become clearer.
 
-3. Team Collaboration and Git Workflow
+1. Team Collaboration and Git Workflow
 
 This project is developed collaboratively by four team members.
 
@@ -171,7 +171,7 @@ When working with an existing Git repository, do not assume the working tree is 
 
 Never use destructive Git commands without understanding their consequences.
 
-4. AI Agent Autonomy and Decision Making
+1. AI Agent Autonomy and Decision Making
 
 AI agents are allowed to make reasonable technical decisions independently.
 
@@ -249,23 +249,23 @@ Decisions that still require team approval.
 
 AI agents may make decisions independently, but must not silently introduce major changes.
 
-5. Technology Selection
+1. Technology Selection
 
 The project's technology stack has not yet been finalized.
 
 AI agents should proactively evaluate and recommend suitable technologies.
 
 5.1 Current Preferences
-Component	Current Direction
-Crawler	Python
-Emotion Analysis	BERT-based approach is currently preferred
-Frontend	Undecided
-Backend	Undecided
-Database	Undecided
-Model Framework	Undecided
-Deployment	Undecided
-Domain Management	Cloudflare
-Website Access	Expected to use a Cloudflare-managed subdomain
+Component Current Direction
+Crawler Python
+Emotion Analysis BERT-based approach is currently preferred
+Frontend Undecided
+Backend Undecided
+Database Undecided
+Model Framework Undecided
+Deployment Undecided
+Domain Management Cloudflare
+Website Access Expected to use a Cloudflare-managed subdomain
 
 These are current preferences and constraints, not a finalized technology specification.
 
@@ -306,7 +306,7 @@ Once a technology has been adopted, do not replace it without a justified reason
 
 Changes to important approved decisions must be reflected in AGENTS.md when they affect development guidelines or project-wide constraints.
 
-6. Project Architecture and Modularity
+1. Project Architecture and Modularity
 
 The system should be designed with modularity and separation of concerns in mind.
 
@@ -476,7 +476,7 @@ Frontend and backend responsibilities should remain clearly separated.
 
 Avoid embedding crawler or model training logic directly into frontend code.
 
-7. Development Workflow
+1. Development Workflow
 
 The project does not require a fixed implementation sequence.
 
@@ -508,7 +508,7 @@ Do not impose an unnecessary sequential workflow.
 
 When using mock data, design interfaces so that real data can replace mock data without major redesign.
 
-8. Project Structure and Directory Organization
+1. Project Structure and Directory Organization
 
 The final directory structure has not been decided.
 
@@ -585,7 +585,7 @@ Avoid coupling frontend components directly to internal database structures.
 
 Do not introduce frontend or backend frameworks without considering their compatibility with the overall architecture.
 
-10. Data Collection and Source Compliance
+ 1. Data Collection and Source Compliance
 
 All crawlers must be implemented responsibly.
 
@@ -609,7 +609,7 @@ Crawler implementations should be maintainable and adaptable to changes in sourc
 
 Avoid hardcoding source-specific assumptions into unrelated modules.
 
-11. Database and Data Management
+ 1. Database and Data Management
 
 The database technology has not yet been decided.
 
@@ -642,7 +642,7 @@ Do not store large datasets or trained model binaries in Git unless explicitly r
 
 Use appropriate storage solutions for large datasets and model artifacts.
 
-12. Testing and Quality Assurance
+ 1. Testing and Quality Assurance
 
 Testing is an important part of development and integration.
 
@@ -681,7 +681,7 @@ Avoid introducing unnecessary testing complexity for simple changes.
 
 The testing approach should remain proportional to the functionality being implemented.
 
-13. Security and Configuration
+ 1. Security and Configuration
 
 All contributors and AI agents must follow basic security practices.
 
@@ -699,7 +699,7 @@ AI agents must not invent credentials or replace existing secrets.
 
 Do not expose sensitive information in documentation, source code, logs, or Pull Request descriptions.
 
-14. Deployment and Infrastructure
+ 1. Deployment and Infrastructure
 
 The deployment architecture has not yet been finalized.
 
@@ -747,7 +747,7 @@ Avoid unnecessary infrastructure complexity.
 
 Deployment decisions should be documented when they become established project architecture.
 
-15. Documentation Maintenance
+ 1. Documentation Maintenance
 
 Keeping documentation synchronized with the actual project is mandatory.
 
@@ -772,7 +772,6 @@ project/
 │   ├── model.md
 │   └── deployment.md
 └── ...
-
 
 This structure is a recommendation, not a requirement to create every document immediately.
 
@@ -874,7 +873,7 @@ Keep documentation aligned with actual implementation.
 
 The documentation should evolve together with the project.
 
-16. AI Agent Task Completion Report
+ 1. AI Agent Task Completion Report
 
 After completing a meaningful development task, provide a concise but informative summary.
 
@@ -929,7 +928,7 @@ Recommended next steps.
 
 Avoid unnecessary lengthy reports for trivial changes.
 
-17. Final Instructions
+ 1. Final Instructions
 
 When working on this project, AI agents must prioritize:
 
