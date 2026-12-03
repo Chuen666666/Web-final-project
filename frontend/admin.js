@@ -1,4 +1,5 @@
 import { countBy, saveWorkspace } from "./catalog.js";
+import { getArticleEmotion, unmarkedEmotion } from "./emotions.js";
 import { escapeHtml as e, link, selectOptions, timeTag, webUrl } from "./view-utils.js";
 
 const tabs = [
@@ -156,14 +157,17 @@ function schedulesPanel(catalog, params) {
 function articlesPanel(catalog, params) {
   const query = (params.get("q") ?? "").slice(0, 120).trim();
   const categoryId = params.get("category") ?? "";
+  const emotionId = params.get("emotion") ?? "";
   const visibility = params.get("visibility") ?? "";
   const filtered = catalog.articles.filter((article) => (
     matches(`${article.title} ${article.summary}`, query)
     && (!categoryId || article.categoryId === categoryId)
+    && (!emotionId || getArticleEmotion(article, catalog.emotions).id === emotionId)
     && (!visibility || article.hidden === (visibility === "hidden")
       || (visibility === "public" && !article.hidden))
   ));
   const options = catalog.categories.map(({ id, name }) => ({ id: "category:" + id, name: "分類為「" + name + "」" }));
+  const emotionOptions = catalog.emotions.map(({ id, name }) => ({ id: "emotion:" + id, name: "標記情緒為「" + name + "」" }));
   return `
     <div class="admin-toolbar">
       <form class="admin-search" method="get" action="" role="search" aria-label="搜尋及篩選文章">
@@ -172,6 +176,8 @@ function articlesPanel(catalog, params) {
         <input id="admin-query" name="q" type="search" maxlength="120" value="${e(query)}" placeholder="搜尋文章標題或摘要">
         <label class="visually-hidden" for="admin-category">依分類篩選</label>
         <select id="admin-category" name="category">${selectOptions(catalog.categories, categoryId, "所有分類")}</select>
+        <label class="visually-hidden" for="admin-emotion">依情緒篩選</label>
+        <select id="admin-emotion" name="emotion">${selectOptions([...catalog.emotions, unmarkedEmotion], emotionId, "所有情緒")}</select>
         <label class="visually-hidden" for="admin-visibility">依顯示狀態篩選</label>
         <select id="admin-visibility" name="visibility">${selectOptions([
           { id: "public", name: "顯示中" },
@@ -188,7 +194,9 @@ function articlesPanel(catalog, params) {
           <select id="batch-action" name="operation" required>
             ${selectOptions([
               ...options,
+              ...emotionOptions,
               { id: "uncategorize", name: "清除分類" },
+              { id: "clear-emotion", name: "清除情緒標籤" },
               { id: "hide", name: "隱藏文章" },
               { id: "show", name: "顯示文章" },
             ], "", "選擇操作")}
@@ -197,12 +205,13 @@ function articlesPanel(catalog, params) {
         </div>
         ${table("文章資料", [
           '<input type="checkbox" id="select-all-articles" aria-label="選取所有顯示的文章">',
-          "文章", "發布日期", "分類", "狀態",
+          "文章", "發布日期", "分類", "情緒", "狀態",
         ], filtered.map((article) => `<tr>
           <td><input type="checkbox" name="articleId" value="${e(article.id)}" aria-label="選取 ${e(article.title)}"></td>
           <th scope="row">${article.hidden ? e(article.title) : `<a class="text-link" href="${link({ view: "article", id: article.id })}">${e(article.title)}</a>`}</th>
           <td>${timeTag(article.publishedAt) || "—"}</td>
           <td>${e(catalog.categories.find(({ id }) => id === article.categoryId)?.name ?? "未分類")}</td>
+          <td>${e(getArticleEmotion(article, catalog.emotions).name)}</td>
           <td>${article.hidden ? "已隱藏" : "顯示中"}</td>
         </tr>`).join(""))}
       </form>` : message("沒有符合條件的文章", "請調整關鍵字、分類或狀態。")}`;
@@ -325,6 +334,12 @@ function batchArticles(catalog, data, operation) {
     changes = { hidden: operation === "hide" };
   } else if (operation === "uncategorize") {
     changes = { categoryId: "" };
+  } else if (operation === "clear-emotion") {
+    changes = { emotionId: "" };
+  } else if (operation.startsWith("emotion:")) {
+    const emotion = catalog.emotions.find(({ id }) => operation === "emotion:" + id);
+    if (!emotion) throw new Error("請選擇有效的情緒。");
+    changes = { emotionId: emotion.id };
   } else {
     const category = catalog.categories.find(({ id }) => operation === "category:" + id);
     if (!category) throw new Error("請選擇有效的分類。");

@@ -6,7 +6,8 @@ This four-person project builds a private diary app for writing entries, analyzi
 
 - Develop on a separate branch and open a pull request to `main`. Keep commits focused and preserve teammates’ changes. Coordinate before force-pushing a shared branch.
 - Before merging, verify the change, run relevant tests and configured CI checks, resolve conflicts, and describe the change in the PR. Report checks you could not run. Peer review is optional and authors may merge their own verified PRs.
-- Protect `main` by requiring pull requests and preventing force pushes and deletion. Require CI checks once they exist.
+- GitHub Actions runs `Validate changes` on pull requests. `main` requires this check, a pull request, and GitHub's normal mergeability checks. Force pushes and deletion are blocked.
+- Open, ready pull requests from repository branches into `main` merge automatically after validation and GitHub's merge requirements pass. Fork pull requests run validation under GitHub's contributor approval settings and are merged by a maintainer.
 
 ## Development
 

@@ -1,3 +1,5 @@
+import { getArticleEmotion } from "./emotions.js";
+
 const sampleFile = new URL("./data/samples.json", import.meta.url);
 const storageKey = "article-index-workspace-v1";
 
@@ -26,7 +28,7 @@ export async function loadCatalog() {
     ...article,
     ...workspace.articleEdits[article.id],
   }));
-  return { ...sample, ...workspace, articles, workspace, writable };
+  return { ...sample, emotions: sample.emotions ?? [], ...workspace, articles, workspace, writable };
 }
 
 export function saveWorkspace(catalog, change) {
@@ -65,6 +67,7 @@ export function readFilters(params) {
   const page = Number(params.get("page"));
   return {
     q: (params.get("q") ?? "").slice(0, 120).trim(),
+    emotion: params.get("emotion") ?? "",
     category: params.get("category") ?? "",
     source: params.get("source") ?? "",
     topic: params.get("topic") ?? "",
@@ -81,6 +84,7 @@ export function searchArticles(catalog, filters) {
   const matches = [];
 
   for (const article of publicArticles(catalog)) {
+    if (filters.emotion && getArticleEmotion(article, catalog.emotions).id !== filters.emotion) continue;
     if (filters.category && article.categoryId !== filters.category) continue;
     if (filters.source && article.sourceId !== filters.source) continue;
     if (filters.topic && !article.topicIds.includes(filters.topic)) continue;
