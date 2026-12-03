@@ -1,6 +1,6 @@
 # Project instructions
 
-This four-person project plans to collect text, classify emotions, and present the results in a web app. See [the architecture notes](docs/architecture.md) for current plans and open decisions.
+This four-person project plans to collect and classify articles for search and reading in a web app. See [the architecture notes](docs/architecture.md) for current implementation and open decisions.
 
 ## Git workflow
 
