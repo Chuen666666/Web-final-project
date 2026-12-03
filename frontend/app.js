@@ -4,6 +4,7 @@ import { renderPublic } from "./public-views.js";
 import { route } from "./view-utils.js";
 
 const main = document.querySelector("main");
+const siteName = "文章情緒分析";
 const views = new Set(["home", "search", "categories", "article", "original", "admin"]);
 let saving = false;
 
@@ -19,21 +20,21 @@ async function render(feedback) {
 
   try {
     if (!views.has(view)) {
-      document.title = "找不到頁面｜文章索引";
+      document.title = "找不到頁面｜" + siteName;
       main.innerHTML = `<div class="empty-state">
-        <h1>找不到頁面</h1><a class="text-link" href="?">返回探索</a>
+        <h1>找不到頁面</h1><a class="text-link" href="?">返回分析總覽</a>
       </div>`;
       return;
     }
     const catalog = await loadCatalog();
     const page = view === "admin" ? renderAdmin(catalog, params, feedback) : renderPublic(view, catalog, params);
-    document.title = page.title + "｜文章索引";
+    document.title = page.title + "｜" + siteName;
     main.innerHTML = page.html;
     if (feedback) document.querySelector("#admin-feedback")?.focus();
   } catch (error) {
-    document.title = "資料載入失敗｜文章索引";
+    document.title = "資料載入失敗｜" + siteName;
     main.innerHTML = `<div class="empty-state" role="alert">
-      <h1>暫時無法載入文章索引</h1>
+      <h1>暫時無法載入情緒分析</h1>
       <p>請檢查連線後再試一次。</p>
       <button type="button" class="button neutral" id="retry-load">重新載入</button>
     </div>`;
@@ -44,14 +45,15 @@ async function render(feedback) {
 }
 
 main.addEventListener("click", (event) => {
-  const filterToggle = event.target.closest(".filter-toggle");
+  const filterToggle = event.target.closest("[data-filter-toggle]");
   if (filterToggle) {
-    const expanded = filterToggle.closest(".filter-rail").classList.toggle("is-expanded");
-    filterToggle.setAttribute("aria-expanded", String(expanded));
+    const panel = document.getElementById(filterToggle.getAttribute("aria-controls"));
+    panel.hidden = !panel.hidden;
+    filterToggle.setAttribute("aria-expanded", String(!panel.hidden));
   }
   if (event.target.closest("#retry-load")) {
     main.setAttribute("aria-busy", "true");
-    main.innerHTML = '<p class="loading" role="status">正在載入文章索引…</p>';
+    main.innerHTML = '<p class="loading" role="status">正在載入情緒分析…</p>';
     render();
   }
 });
