@@ -1,0 +1,39 @@
+name: Auto-merge team PRs
+
+"on":
+  workflow_run:
+    workflows: [Pull request checks]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    name: Merge validated team PR
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Only use GitHub metadata in this write-enabled workflow.
+      - name: Merge through branch protection
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATED_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          VALIDATED_HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pull_requests=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$VALIDATED_BRANCH" \
+            --jq '.[] | select(.draft == false) | [.number, .head.sha] | @tsv')
+
+          while IFS=$'\t' read -r number head; do
+            if [[ "$number" =~ ^[0-9]+$ && "$head" == "$VALIDATED_HEAD" ]]; then
+              gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --auto --match-head-commit "$head"
+            fi
+          done <<< "$pull_requests"
