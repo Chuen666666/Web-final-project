@@ -56,6 +56,33 @@
       "description": "本專案編寫的共同紀錄試閱文本。"
     }
   ],
+  "emotions": [
+    {
+      "id": "joy",
+      "name": "喜悅",
+      "polarity": "positive"
+    },
+    {
+      "id": "anticipation",
+      "name": "期待",
+      "polarity": "positive"
+    },
+    {
+      "id": "neutral",
+      "name": "中性",
+      "polarity": "neutral"
+    },
+    {
+      "id": "concern",
+      "name": "擔憂",
+      "polarity": "negative"
+    },
+    {
+      "id": "frustration",
+      "name": "挫折",
+      "polarity": "negative"
+    }
+  ],
   "articles": [
     {
       "id": "a01",
@@ -67,6 +94,7 @@
       "topicIds": [
         "organizing"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -85,6 +113,7 @@
       "topicIds": [
         "reading"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -103,6 +132,7 @@
       "topicIds": [
         "collaboration"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -121,6 +151,7 @@
       "topicIds": [
         "reading"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -139,6 +170,7 @@
       "topicIds": [
         "organizing"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -175,6 +207,7 @@
       "topicIds": [
         "reading"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -193,6 +226,7 @@
       "topicIds": [
         "collaboration"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -211,6 +245,7 @@
       "topicIds": [
         "organizing"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -229,6 +264,7 @@
       "topicIds": [
         "collaboration"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -247,6 +283,7 @@
       "topicIds": [
         "organizing"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -265,6 +302,7 @@
       "topicIds": [
         "reading"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -283,6 +321,7 @@
       "topicIds": [
         "collaboration"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
@@ -301,11 +340,164 @@
       "topicIds": [
         "organizing"
       ],
+      "emotionId": "neutral",
       "original": {
         "kind": "sample",
         "paragraphs": [
           "從各段標題開始，檢查這些標題是否清楚指出各段範圍。若同一個標題下反覆切換問題，可以將內容依問題拆開。",
           "拆段之後，用一兩個文字連結標出前置概念和後續步驟。讀者可以利用連結進出文件，仍保有閱讀脈絡。"
+        ]
+      }
+    },
+    {
+      "id": "a15",
+      "title": "終於找回那篇找了一週的筆記",
+      "summary": "用原來寫下的詞重新查找後，失而復得的筆記讓人感到驚喜。",
+      "sourceId": "reading",
+      "publishedAt": "2026-12-03",
+      "categoryId": "observation",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "joy",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "我找了一週，幾乎相信那篇筆記已經不見了。今天試著輸入當時用過的詞，搜尋結果最上面就是我記得的那段文字。",
+          "點開看到日期時，我忍不住笑了。這個小發現讓原本卡住的整理工作重新有了進展。"
+        ]
+      }
+    },
+    {
+      "id": "a16",
+      "title": "交接之前最令人掛心的兩件事",
+      "summary": "交接日期已近，缺少連結和版本紀錄讓接手過程充滿不確定。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-12-02",
+      "categoryId": "discussion",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "concern",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "下週就要交接了，我擔心接手的人找不到討論原文。列在文件裡的幾個連結沒有說明，每個看起來都可以是正式版本。",
+          "另一個讓我不安的地方是時間。我還沒確認誰會接手最後一次更新，希望這一點能在交接前有明確答案。"
+        ]
+      }
+    },
+    {
+      "id": "a17",
+      "title": "開始試讀下一版索引之前",
+      "summary": "新的索引整理方式已準備好，團隊期待試讀能帶出不同的查找習慣。",
+      "sourceId": "editing",
+      "publishedAt": "2026-12-01",
+      "categoryId": "explanation",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "anticipation",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "下一版索引準備好之後，我很期待請沒參與整理的人來試用。他們可能會從完全不同的詞開始找資料。",
+          "我也期待看看新的標題能不能自然引導讀者。試讀結束後，我們可以把這些發現整理成下一次修改的依據。"
+        ]
+      }
+    },
+    {
+      "id": "a18",
+      "title": "第三次碰到無法辨識的舊檔名",
+      "summary": "反覆遇到相同格式的舊檔名，整理者對無法快速辨識內容感到沮喪。",
+      "sourceId": "reading",
+      "publishedAt": "2026-11-29",
+      "categoryId": "observation",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "frustration",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "今天第三次點開一個檔名只寫著「最後版」的檔案。內容和我在找的工作無關，卻花了一段時間才看出來。",
+          "每次重做同一個查找步驟都很挫折。我把遇到的檔名記下來，希望下次能用更清楚的方式標記。"
+        ]
+      }
+    },
+    {
+      "id": "a19",
+      "title": "把共同筆記交給下一組的那一天",
+      "summary": "交接時對方順利找到第一筆紀錄，讓參與整理的人感到欣喜。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-27",
+      "categoryId": "observation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "joy",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "接手的人一打開文件，就從索引找到了需要的那筆紀錄。看到兩週來整理的內容真的有人用得上，我很高興。",
+          "我們一起確認了剩下的連結。交接比想像中順利，離開時，我還記得大家互相道謝的那一刻。"
+        ]
+      }
+    },
+    {
+      "id": "a20",
+      "title": "第一次把註解留給後續讀者",
+      "summary": "補完閱讀註解後，編寫者期待下一位讀者能接續提出自己的問題。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-25",
+      "categoryId": "method",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "anticipation",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "我在原文旁留下幾個註解，標出值得重新查證的地方。我期待下一位讀者看到這些線索時，會沿著自己的思路繼續。",
+          "有些問題還沒答案。能讓更多人的閱讀經驗集在同一處，是我這次最期待的結果。"
+        ]
+      }
+    },
+    {
+      "id": "a21",
+      "title": "摘要裡的保留語被刪除之後",
+      "summary": "重要條件在改寫後消失，使編寫者擔心讀者可能將暫定結論當成定論。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-23",
+      "categoryId": "discussion",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "concern",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "我重新讀到昨天修改過的摘要，發現原文中的「目前」不見了。它雖然只是一個短詞，卻指出結論仍有範圍。",
+          "我有點擔心讀者只看摘要就下判斷。在下一次分享之前，我想先補回那個條件，再請另一個人讀一次。"
+        ]
+      }
+    },
+    {
+      "id": "a22",
+      "title": "重做一次還是找不到相同紀錄",
+      "summary": "不同成員使用的關鍵詞差異太大，重複核對過程讓整理者感到挫折。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-20",
+      "categoryId": "observation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "frustration",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "明明是一樣的工作紀錄，三個人卻用了完全不同的詞。埋在更早版本裡的那一筆，我重新找了兩次還是沒有找到。",
+          "這樣重複對照讓人沮喪。我把已經試過的搜尋詞貼在共用文件裡，希望大家之後不用再從頭找起。"
         ]
       }
     }
