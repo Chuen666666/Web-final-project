@@ -1,0 +1,505 @@
+{
+  "updatedAt": "2026-12-03",
+  "categories": [
+    {
+      "id": "observation",
+      "name": "觀察紀錄",
+      "description": "整理觀察過程與文字線索的文本。"
+    },
+    {
+      "id": "explanation",
+      "name": "概念說明",
+      "description": "交代背景、區別與適用範圍的文本。"
+    },
+    {
+      "id": "method",
+      "name": "實作方法",
+      "description": "提供可依循的方法與步驟的文本。"
+    },
+    {
+      "id": "discussion",
+      "name": "觀點討論",
+      "description": "比較不同做法或提出可討論問題的文本。"
+    }
+  ],
+  "topics": [
+    {
+      "id": "organizing",
+      "name": "資料整理"
+    },
+    {
+      "id": "reading",
+      "name": "閱讀與理解"
+    },
+    {
+      "id": "collaboration",
+      "name": "記錄與協作"
+    }
+  ],
+  "sources": [
+    {
+      "id": "reading",
+      "name": "閱讀札記",
+      "url": "?view=search&source=reading",
+      "description": "本專案編寫的閱讀與索引試閱文本。"
+    },
+    {
+      "id": "editing",
+      "name": "編輯手記",
+      "url": "?view=search&source=editing",
+      "description": "本專案編寫的文字編輯試閱文本。"
+    },
+    {
+      "id": "collaboration",
+      "name": "協作筆記",
+      "url": "?view=search&source=collaboration",
+      "description": "本專案編寫的共同紀錄試閱文本。"
+    }
+  ],
+  "emotions": [
+    {
+      "id": "joy",
+      "name": "喜悅",
+      "polarity": "positive"
+    },
+    {
+      "id": "anticipation",
+      "name": "期待",
+      "polarity": "positive"
+    },
+    {
+      "id": "neutral",
+      "name": "中性",
+      "polarity": "neutral"
+    },
+    {
+      "id": "concern",
+      "name": "擔憂",
+      "polarity": "negative"
+    },
+    {
+      "id": "frustration",
+      "name": "挫折",
+      "polarity": "negative"
+    }
+  ],
+  "articles": [
+    {
+      "id": "a01",
+      "title": "把零散的筆記整理成可查找的索引",
+      "summary": "從一批未整理的筆記開始，透過一致的標題、日期與關鍵詞，使紀錄可以被重新找到，也保留當時的上下文。",
+      "sourceId": "reading",
+      "publishedAt": "2026-12-03",
+      "categoryId": "method",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "整理一批筆記時，先挑三則內容相近的紀錄。給每則筆記一個能單獨理解的標題，記下它所對應的日期，並保留原本的文字。",
+          "接著，用一個可以重複使用的詞把這三則紀錄串起來。當有人以這個詞查找時，能看到相關紀錄，也能順著原文回到當時的情境。"
+        ]
+      }
+    },
+    {
+      "id": "a02",
+      "title": "摘要可以保留多少原文的語氣",
+      "summary": "一段摘要需要交代原文說了什麼，也需要留下條件與保留意見，讓讀者能判斷要不要回頭讀原文。",
+      "sourceId": "editing",
+      "publishedAt": "2026-12-02",
+      "categoryId": "discussion",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "先找出原文中說明範圍的詞，例如「在這次記錄中」或「目前觀察到」。這些詞會影響讀者該如何理解接下來的主張。",
+          "寫完摘要後回讀原文，檢查摘要是否把疑問改成了結論，或將作者描述的可能性寫成確定結果。"
+        ]
+      }
+    },
+    {
+      "id": "a03",
+      "title": "共同編輯前，先約定紀錄的範圍",
+      "summary": "同一份紀錄可能同時服務撰寫者和後續讀者。先約定哪些內容需要留下，可以讓交接更順暢。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-12-01",
+      "categoryId": "explanation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "共同紀錄的第一步是確認閱讀對象。如果下一位讀者需要接手工作，日期、目前進度和未解決的問題都應該容易找到。",
+          "把暫時的討論和已經採用的決定記在不同段落。需要回頭追蹤時，團隊可以沿著決定找到相應的背景。"
+        ]
+      }
+    },
+    {
+      "id": "a04",
+      "title": "從兩個版本看見文字的重點",
+      "summary": "把同一段文字的兩個版本並排閱讀，可以察覺哪些訊息在改寫過程中被補充、刪除或移到前面。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-30",
+      "categoryId": "observation",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "對照兩個版本時，先標出各自第一次提到主要問題的位置。位置越靠前，讀者通常越容易理解後文討論的背景。",
+          "再檢查刪掉的句子是否有一個必要的條件仍需保留。讀者可能無法從剩下的句子補回那個條件。"
+        ]
+      }
+    },
+    {
+      "id": "a05",
+      "title": "同一件事有不同名稱時怎麼找",
+      "summary": "名稱在不同時期或不同人之間常有變動。把常見的舊稱和替代用語留下，可以改善之後查找的機會。",
+      "sourceId": "reading",
+      "publishedAt": "2026-11-28",
+      "categoryId": "method",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "選一個團隊目前習慣使用的名稱作為主要名稱，將其他常見寫法保留在索引中。多詞縮寫也可以保留全稱。",
+          "試著用最早出現的用語與最新名稱分別搜尋，確認兩邊都能導向同一筆或一組有關的記錄。"
+        ]
+      }
+    },
+    {
+      "id": "a06",
+      "title": "讓日期欄位說清楚記的時間",
+      "summary": "發布、記錄與修改日期各有用途。當讀者要重建事件順序時，知道日期對應的動作尤為重要。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-26",
+      "categoryId": "explanation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "一段文字可能描述上週的事，今天寫成，明天發布。三個日期都有意義，但用途各不相同。",
+          "欄位名稱直接寫明發布、記錄或修改。對於只知道日期的紀錄，保留日期即可，避免加入沒有根據的時間。"
+        ]
+      }
+    },
+    {
+      "id": "a07",
+      "title": "閱讀順序會改變我們看到的線索",
+      "summary": "先讀每段的開頭，可以掌握篇章結構。回頭連續細讀，才容易看到段落之間的條件與呼應。",
+      "sourceId": "reading",
+      "publishedAt": "2026-11-24",
+      "categoryId": "observation",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "第一次閱讀時，用一個短句寫下每段正在處理的問題。把短句排在一起，就能看出作者如何轉移焦點。",
+          "第二次閱讀時，專注在轉折、例外和連結前後段落的詞。這些線索常讓簡單的段落大綱變得更精確。"
+        ]
+      }
+    },
+    {
+      "id": "a08",
+      "title": "公開紀錄裡哪些細節值得保留",
+      "summary": "在保留脈絡與照顧讀者注意力之間，可以用少量必要細節提供一份完整且好追蹤的紀錄。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-21",
+      "categoryId": "discussion",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "一份公開紀錄可以從「讀者之後可能要查證什麼」開始整理。支撐主要決定的依據，通常比討論的完整逐字稿更容易讓人使用。",
+          "把應留存的時間、版本和參照資料寫在同一處。私人聯絡資料或與決定無關的內容可以留在原本適合的位置。"
+        ]
+      }
+    },
+    {
+      "id": "a09",
+      "title": "為一批檔案建立一致的命名方式",
+      "summary": "先看使用者通常如何搜尋或排序檔案，再決定名稱中要放日期、項目名稱，還是版本。",
+      "sourceId": "reading",
+      "publishedAt": "2026-11-19",
+      "categoryId": "method",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "從近期曾經找不到的三個檔案開始，寫下當時使用的搜尋詞。這些詞能反映真正需要保留的命名資訊。",
+          "試過規則後，選一組容易維持的元素，並放進固定順序。將兩三個正常例子放在工作說明，之後就可以對照。"
+        ]
+      }
+    },
+    {
+      "id": "a10",
+      "title": "如何註記尚待確認的資訊",
+      "summary": "待確認的資訊可以提供後續查找線索。將該狀態寫在訊息旁邊，可以減少誤讀。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-17",
+      "categoryId": "explanation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "當一筆資料還在核對時，寫下目前知道的內容及需要確認的地方。如果有對應文件，可以保留文件名稱或來源。",
+          "狀態更新時，將新日期和確認結果補到同一筆記錄，讓從舊連結進來的人也能看到最新情況。"
+        ]
+      }
+    },
+    {
+      "id": "a11",
+      "title": "同一組文字可否用兩種方式分類",
+      "summary": "文字可能同時有內容上的主題和行文上的用途。選擇分類方式前，可以先想像讀者想回答的問題。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-14",
+      "categoryId": "discussion",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "從同一批文本中挑出三篇內容接近、用途不同的文字，分別試用內容主題和文本用途進行標記。",
+          "比較兩種標記對查找的幫助。如果讀者常用兩種方式尋找，就可保留兩個各自清楚的欄位，並讓介面交代兩者的意義。"
+        ]
+      }
+    },
+    {
+      "id": "a12",
+      "title": "一段文字的開頭承擔什麼工作",
+      "summary": "開頭提供主題、範圍或行動的線索。將這些訊息放在讀者容易取得的位置，可以縮短理解時間。",
+      "sourceId": "reading",
+      "publishedAt": "2026-11-11",
+      "categoryId": "observation",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "把一段文字的首句獨立出來閱讀，看看能不能回答「接下來要談什麼」。如果只能知道背景，試著從後文找出真正要回答的問題。",
+          "在改寫前後各讀一遍首句，檢查新的開頭是否仍能連接後文，以及是否漏掉了原文的範圍。"
+        ]
+      }
+    },
+    {
+      "id": "a13",
+      "title": "為協作決定留下可追溯的版本",
+      "summary": "紀錄一個決定的日期、適用範圍與相關資料，能幫助日後重新理解當時的條件。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-08",
+      "categoryId": "method",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "每次有新的協作決定時，寫清楚適用範圍，以及原有工作需要如何銜接。把決定連結到相關紀錄，避免來回找文件。",
+          "如果後來採用不同做法，更新目前適用的版本，並在新紀錄提到前一版，以便從既有連結回溯。"
+        ]
+      }
+    },
+    {
+      "id": "a14",
+      "title": "把長文件拆成可以獨立理解的段落",
+      "summary": "先確認每段回答的問題，再補上必要的前因與連結。讀者從搜尋進到某一段時，就能更快掌握內容。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-04",
+      "categoryId": "explanation",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "neutral",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "從各段標題開始，檢查這些標題是否清楚指出各段範圍。若同一個標題下反覆切換問題，可以將內容依問題拆開。",
+          "拆段之後，用一兩個文字連結標出前置概念和後續步驟。讀者可以利用連結進出文件，仍保有閱讀脈絡。"
+        ]
+      }
+    },
+    {
+      "id": "a15",
+      "title": "終於找回那篇找了一週的筆記",
+      "summary": "用原來寫下的詞重新查找後，失而復得的筆記讓人感到驚喜。",
+      "sourceId": "reading",
+      "publishedAt": "2026-12-03",
+      "categoryId": "observation",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "joy",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "我找了一週，幾乎相信那篇筆記已經不見了。今天試著輸入當時用過的詞，搜尋結果最上面就是我記得的那段文字。",
+          "點開看到日期時，我忍不住笑了。這個小發現讓原本卡住的整理工作重新有了進展。"
+        ]
+      }
+    },
+    {
+      "id": "a16",
+      "title": "交接之前最令人掛心的兩件事",
+      "summary": "交接日期已近，缺少連結和版本紀錄讓接手過程充滿不確定。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-12-02",
+      "categoryId": "discussion",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "concern",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "下週就要交接了，我擔心接手的人找不到討論原文。列在文件裡的幾個連結沒有說明，每個看起來都可以是正式版本。",
+          "另一個讓我不安的地方是時間。我還沒確認誰會接手最後一次更新，希望這一點能在交接前有明確答案。"
+        ]
+      }
+    },
+    {
+      "id": "a17",
+      "title": "開始試讀下一版索引之前",
+      "summary": "新的索引整理方式已準備好，團隊期待試讀能帶出不同的查找習慣。",
+      "sourceId": "editing",
+      "publishedAt": "2026-12-01",
+      "categoryId": "explanation",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "anticipation",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "下一版索引準備好之後，我很期待請沒參與整理的人來試用。他們可能會從完全不同的詞開始找資料。",
+          "我也期待看看新的標題能不能自然引導讀者。試讀結束後，我們可以把這些發現整理成下一次修改的依據。"
+        ]
+      }
+    },
+    {
+      "id": "a18",
+      "title": "第三次碰到無法辨識的舊檔名",
+      "summary": "反覆遇到相同格式的舊檔名，整理者對無法快速辨識內容感到沮喪。",
+      "sourceId": "reading",
+      "publishedAt": "2026-11-29",
+      "categoryId": "observation",
+      "topicIds": [
+        "organizing"
+      ],
+      "emotionId": "frustration",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "今天第三次點開一個檔名只寫著「最後版」的檔案。內容和我在找的工作無關，卻花了一段時間才看出來。",
+          "每次重做同一個查找步驟都很挫折。我把遇到的檔名記下來，希望下次能用更清楚的方式標記。"
+        ]
+      }
+    },
+    {
+      "id": "a19",
+      "title": "把共同筆記交給下一組的那一天",
+      "summary": "交接時對方順利找到第一筆紀錄，讓參與整理的人感到欣喜。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-27",
+      "categoryId": "observation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "joy",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "接手的人一打開文件，就從索引找到了需要的那筆紀錄。看到兩週來整理的內容真的有人用得上，我很高興。",
+          "我們一起確認了剩下的連結。交接比想像中順利，離開時，我還記得大家互相道謝的那一刻。"
+        ]
+      }
+    },
+    {
+      "id": "a20",
+      "title": "第一次把註解留給後續讀者",
+      "summary": "補完閱讀註解後，編寫者期待下一位讀者能接續提出自己的問題。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-25",
+      "categoryId": "method",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "anticipation",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "我在原文旁留下幾個註解，標出值得重新查證的地方。我期待下一位讀者看到這些線索時，會沿著自己的思路繼續。",
+          "有些問題還沒答案。能讓更多人的閱讀經驗集在同一處，是我這次最期待的結果。"
+        ]
+      }
+    },
+    {
+      "id": "a21",
+      "title": "摘要裡的保留語被刪除之後",
+      "summary": "重要條件在改寫後消失，使編寫者擔心讀者可能將暫定結論當成定論。",
+      "sourceId": "editing",
+      "publishedAt": "2026-11-23",
+      "categoryId": "discussion",
+      "topicIds": [
+        "reading"
+      ],
+      "emotionId": "concern",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "我重新讀到昨天修改過的摘要，發現原文中的「目前」不見了。它雖然只是一個短詞，卻指出結論仍有範圍。",
+          "我有點擔心讀者只看摘要就下判斷。在下一次分享之前，我想先補回那個條件，再請另一個人讀一次。"
+        ]
+      }
+    },
+    {
+      "id": "a22",
+      "title": "重做一次還是找不到相同紀錄",
+      "summary": "不同成員使用的關鍵詞差異太大，重複核對過程讓整理者感到挫折。",
+      "sourceId": "collaboration",
+      "publishedAt": "2026-11-20",
+      "categoryId": "observation",
+      "topicIds": [
+        "collaboration"
+      ],
+      "emotionId": "frustration",
+      "original": {
+        "kind": "sample",
+        "paragraphs": [
+          "明明是一樣的工作紀錄，三個人卻用了完全不同的詞。埋在更早版本裡的那一筆，我重新找了兩次還是沒有找到。",
+          "這樣重複對照讓人沮喪。我把已經試過的搜尋詞貼在共用文件裡，希望大家之後不用再從頭找起。"
+        ]
+      }
+    }
+  ]
+}
