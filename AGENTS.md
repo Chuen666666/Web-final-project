@@ -18,7 +18,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Keep daily jobs safe to retry and record which model version produced each prediction. Prevent train/test data leakage and evaluate metrics that fit the chosen task.
 - Present model output as a diary review and discussion aid. Medical diagnosis and treatment remain with the clinician.
 - Keep secrets in environment variables and large datasets or model binaries outside Git. Use `.env.example` for shared configuration examples.
-- Frontend sign-in uses Firebase Authentication with the Google provider. Follow the deployment guide for configuration and test both sign-out and account changes when editing authentication.
+- Frontend sign-in uses Firebase Authentication with the Google provider in `diary-chuen666666`. The public Web SDK settings are in `frontend/firebase-config.js`. Follow the deployment guide for authorized domains and test both sign-out and account changes when editing authentication.
 
 ## Documentation
 

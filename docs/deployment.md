@@ -18,11 +18,10 @@ npx wrangler deploy
 
 ## Google 登入
 
-網站透過 Firebase Authentication 的 Google 提供者登入，網站仍由 Cloudflare 提供。Firebase SDK 管理登入、登出及目前分頁工作階段。
+網站透過 Firebase Authentication 的 Google 提供者登入，前端由 Cloudflare 提供。Firebase SDK 管理登入、登出及目前分頁工作階段。專案 `diary-chuen666666` 已啟用 Google 並授權 `final.chuen666666.com`。[Firebase Authentication 設定](https://console.firebase.google.com/project/diary-chuen666666/authentication/settings)
 
-1. 在專案的 [Firebase Console](https://console.firebase.google.com/) 註冊 Web 應用程式，並在 Authentication 的登入方式啟用 Google。
-2. 將 `final.chuen666666.com` 加入 Authentication 的 Authorized domains。若要用獨立試閱網址測真實登入，另外授權該 hostname。
-3. 將 Firebase 提供的公開 Web SDK 設定填入 [`frontend/firebase-config.js`](../frontend/firebase-config.js)。只需要 `apiKey`、`authDomain`、`projectId` 與 `appId`。Google OAuth client secret 及服務帳號金鑰由雲端管理。
-4. 部署後使用 Google 帳號登入，確認日記頁可開啟；登出後確認回到登入頁。
+公開 Web SDK 設定放在 [`frontend/firebase-config.js`](../frontend/firebase-config.js)。Google OAuth client secret 及服務帳號金鑰由雲端管理。若要從獨立試閱網址測試真實登入，先在 Firebase 的 Authorized domains 授權該 hostname。
+
+變更登入設定後，從自訂網域開啟 Google 登入流程。登入後確認日記頁可開啟，登出後確認回到登入頁。
 
 整合方式參考 [Firebase 的 Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin)。
