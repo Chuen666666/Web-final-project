@@ -393,7 +393,7 @@ class CliTests(unittest.TestCase):
         path.write_text(json.dumps(sources, ensure_ascii=False), encoding='utf-8')
         return path
 
-    def test_cli_requires_sources_and_dataset_version(self):
+    def test_cli_requires_sources(self):
         with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
             main([])
         self.assertIn('--sources', err.getvalue())
@@ -416,19 +416,43 @@ class CliTests(unittest.TestCase):
         self.assertIn('WebFinalProject_TrainingData', err.getvalue())
         self.assertFalse(missing.exists())
 
-    def test_cli_writes_to_data_repo_raw_by_default(self):
-        path = self.write_sources([SOURCE_CONFIG])
-        data_repo = self.dir / 'WebFinalProject_TrainingData'
-        data_repo.mkdir()
-        fake = make_fetcher({URL: FakeResponse(URL, text=ENTRY_HTML)}, min_interval=0)[0]
+    def run_default_output(self, data_repo, urls, routes, *args):
+        path = self.write_sources([{**SOURCE_CONFIG, 'urls': urls}])
+        fake = make_fetcher(routes, min_interval=0)[0]
         with (
             mock.patch('crawler.__main__.DATA_REPO', data_repo),
             mock.patch('crawler.__main__.Fetcher', lambda **_: fake),
-            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stdout(io.StringIO()) as out,
         ):
-            code = main(['--sources', str(path), '--dataset-version', 'v0'])
+            code = main(['--sources', str(path), *args])
+        return code, out.getvalue()
+
+    def test_cli_writes_each_source_batch_under_data_repo_raw(self):
+        # 依資料 repo 規定：raw/<來源>/<批次>.jsonl
+        data_repo = self.dir / 'WebFinalProject_TrainingData'
+        data_repo.mkdir()
+        routes = {URL: FakeResponse(URL, text=ENTRY_HTML)}
+        code, _ = self.run_default_output(data_repo, [URL], routes, '--batch', '2026-12-10')
         self.assertEqual(code, 0)
-        self.assertEqual(len(read_records(data_repo / 'raw' / 'corpus.jsonl')), 1)
+        records = read_records(data_repo / 'raw' / 'synthetic-diary' / '2026-12-10.jsonl')
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]['dataset_version'], '2026-12-10')
+
+    def test_cli_new_batch_skips_entries_from_earlier_batches(self):
+        data_repo = self.dir / 'WebFinalProject_TrainingData'
+        data_repo.mkdir()
+        routes = {URL: FakeResponse(URL, text=ENTRY_HTML), URL2: FakeResponse(URL2, text=SECOND_ENTRY_HTML)}
+        self.run_default_output(data_repo, [URL], routes, '--batch', 'b1')
+        _, out = self.run_default_output(data_repo, [URL, URL2], routes, '--batch', 'b2')
+        self.assertIn('新增 1 則，已蒐集過略過 1 則', out)
+        records = read_records(data_repo / 'raw' / 'synthetic-diary' / 'b2.jsonl')
+        self.assertEqual([r['source_item_id'] for r in records], ['/entries/2'])
+
+    def test_cli_rejects_unsafe_batch_name(self):
+        path = self.write_sources([SOURCE_CONFIG])
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            main(['--sources', str(path), '--batch', '../escape'])
+        self.assertIn('--batch', err.getvalue())
 
     def test_cli_collects_and_reports_broken_feed(self):
         feed = f'{BASE}/feed.xml'

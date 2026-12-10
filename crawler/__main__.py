@@ -2,7 +2,9 @@
 
 import argparse
 import logging
+import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .collect import collect
@@ -13,9 +15,19 @@ from .sources import Source, SourceConfigError, load_sources
 
 logger = logging.getLogger('crawler')
 
-# 私有資料 repo，依 README「訓練資料」clone 在主專案旁邊；原始輸出放在它被 Git 忽略的 raw/
+# 私有資料 repo，依 README「訓練資料」clone 在主專案旁邊；原始輸出放在它被 Git 忽略的 raw/<來源>/<批次>.jsonl
 DATA_REPO = Path('../WebFinalProject_TrainingData')
-DEFAULT_OUTPUT_NAME = 'corpus.jsonl'
+BATCH_PATTERN = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
+
+
+def batch_name(value: str) -> str:
+    if not BATCH_PATTERN.match(value):
+        raise argparse.ArgumentTypeError('批次名稱只能用英數字、.、-、_，例如 2026-12-10')
+    return value
+
+
+def raw_output(source: Source, batch: str) -> Path:
+    return DATA_REPO / 'raw' / source.id / f'{batch}.jsonl'
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -24,9 +36,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument('--sources', type=Path, required=True, help='來源設定檔（JSON），格式見 crawler/README.md')
     parser.add_argument('--source', action='append', default=[], help='只蒐集指定的來源 id，可重複指定；預設全部')
-    parser.add_argument('--dataset-version', required=True, help='這批語料的資料版本，例如 v0.1')
     parser.add_argument(
-        '-o', '--output', type=Path, help=f'輸出檔案；預設 {(DATA_REPO / "raw" / DEFAULT_OUTPUT_NAME).as_posix()}'
+        '--batch',
+        type=batch_name,
+        default=datetime.now(timezone.utc).strftime('%Y-%m-%d'),
+        help='批次名稱；預設今天（UTC）',
+    )
+    parser.add_argument('--dataset-version', help='寫入每筆紀錄的版本；預設同批次名稱，前處理交付時改為 vNNN')
+    parser.add_argument(
+        '-o', '--output', type=Path, help='所有來源寫到同一個檔案；預設每個來源寫到資料 repo 的 raw/<來源>/<批次>.jsonl'
     )
     parser.add_argument('--limit', type=int, help='每個來源這次最多下載幾則')
     parser.add_argument('--interval', type=float, default=1.0, help='同一網站兩次請求的最小間隔秒數')
@@ -65,27 +83,34 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(f'找不到來源：{", ".join(unknown)}')
     selected = [sources[source_id] for source_id in args.source] or list(sources.values())
-    if args.output is None:
-        if not DATA_REPO.is_dir():
-            parser.error(
-                f'找不到資料 repo {DATA_REPO.as_posix()}。請依 README「訓練資料」把 WebFinalProject_TrainingData '
-                'clone 到主專案旁邊，並在主專案根目錄執行；或用 -o 指定輸出檔。'
-            )
-        args.output = DATA_REPO / 'raw' / DEFAULT_OUTPUT_NAME
+    if args.output is None and not DATA_REPO.is_dir():
+        parser.error(
+            f'找不到資料 repo {DATA_REPO.as_posix()}。請依 README「訓練資料」把 WebFinalProject_TrainingData '
+            'clone 到主專案旁邊，並在主專案根目錄執行；或用 -o 指定輸出檔。'
+        )
+    dataset_version = args.dataset_version or args.batch
 
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
     fetcher = Fetcher(min_interval=args.interval)
     total_added = total_failed = 0
     for source in selected:
+        if args.output is None:
+            output = raw_output(source, args.batch)
+            # 同一來源先前的批次也算已蒐集，新批次只放新的日記
+            history = [path for path in sorted(output.parent.glob('*.jsonl')) if path != output]
+        else:
+            output, history = args.output, []
         urls, failed_entries = gather_urls(source, fetcher)
-        stats = collect(source, urls, args.output, fetcher, dataset_version=args.dataset_version, limit=args.limit)
+        stats = collect(
+            source, urls, output, fetcher, dataset_version=dataset_version, limit=args.limit, history=history
+        )
         print(
             f'[{source.id}] 新增 {stats.added} 則，已蒐集過略過 {stats.skipped} 則，'
             f'內容重複 {stats.duplicate} 則，失敗 {stats.failed} 則，入口讀取失敗 {failed_entries} 個。'
+            f'輸出：{output.as_posix()}'
         )
         total_added += stats.added
         total_failed += stats.failed + failed_entries
-    print(f'輸出：{args.output}')
     return 1 if total_failed and not total_added else 0
 
 

@@ -12,20 +12,22 @@
 pip install -r requirements.txt
 
 cp crawler/sources.example.json crawler/sources.json   # 改成實際來源
-python -m crawler --sources crawler/sources.json --dataset-version v0.1
+python -m crawler --sources crawler/sources.json
+python -m crawler --sources crawler/sources.json --source my-source --batch 2026-12-10
 python -m crawler --sources crawler/sources.json --source my-source --limit 5 -o data/test/try.jsonl
 ```
 
-原始輸出預設寫到 `../WebFinalProject_TrainingData/raw/corpus.jsonl`，資料 repo 的 Git 會忽略 `raw/`。找不到資料 repo 時爬蟲直接報錯，不會另外建立資料夾。試爬可用 `-o` 寫到主專案的 `data/`，該目錄已加入 `.gitignore`。原始輸出經前處理組清理、去識別並確認可分享後，才會放進資料 repo 的 `processed/vNNN/`。
+依資料 repo 的規定，每個來源的原始輸出寫到 `../WebFinalProject_TrainingData/raw/<來源 id>/<批次>.jsonl`，資料 repo 的 Git 會忽略 `raw/`。新批次會略過同一來源先前批次已蒐集的日記，所以每個批次只放新內容。找不到資料 repo 時爬蟲直接報錯，不會另外建立資料夾。試爬可用 `-o` 寫到主專案的 `data/`，該目錄已加入 `.gitignore`，練習網站等測試輸出不要放進 `raw/`。原始輸出經前處理組清理、去識別並確認可分享後，才會放進資料 repo 的 `processed/vNNN/`。
 
 | 參數 | 說明 |
 | --- | --- |
 | `--sources` | 來源設定檔（必填） |
-| `--dataset-version` | 這批語料的資料版本，寫入每筆紀錄（必填） |
 | `--source` | 只蒐集指定的來源 id，可重複指定；預設全部 |
+| `--batch` | 批次名稱，也是輸出檔名；只能用英數字、`.`、`-`、`_`（預設今天的 UTC 日期，例如 `2026-12-10`） |
+| `--dataset-version` | 寫入每筆紀錄的 `dataset_version`（預設同批次名稱）；前處理交付時改為 `vNNN` |
 | `--limit` | 每個來源這次最多下載幾則，其餘留到下次 |
 | `--interval` | 同一網站兩次請求的最小間隔秒數（預設 1） |
-| `-o` | 輸出檔（預設 `../WebFinalProject_TrainingData/raw/corpus.jsonl`） |
+| `-o` | 改成所有來源寫到同一個檔案，用於試爬；這時不讀取先前批次 |
 
 結束時會印出每個來源新增、已蒐集過、內容重複、失敗的則數。全部失敗且沒有新增時，結束碼為 1，排程可以依此判斷要不要通知。
 
@@ -55,7 +57,7 @@ python -m crawler --sources crawler/sources.json --source my-source --limit 5 -o
 | `source_url` | 實際下載的網址（跟隨轉址後） |
 | `collected_at` | 蒐集時間（UTC，ISO 8601） |
 | `usage_basis` | 來源設定的授權依據 |
-| `dataset_version` | `--dataset-version` 的值 |
+| `dataset_version` | `--dataset-version` 的值，未指定時為批次名稱 |
 | `text` | 日記內文，段落以換行分隔；電子郵件、電話、網址已遮蔽為 `[EMAIL]`、`[PHONE]`、`[URL]` |
 | `language` | 來源設定的語言 |
 | `group_key`、`label` | 爬蟲留空（`null`），由前處理分組、由標註填入 |

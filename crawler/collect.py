@@ -30,19 +30,20 @@ class SeenRecords:
     hashes: set[str]
 
 
-def load_seen(path: Path) -> SeenRecords:
-    """讀取輸出檔中已有的 (來源, 項目) 與內文雜湊，讓重跑時同一則日記只留一筆。"""
+def load_seen(*paths: Path) -> SeenRecords:
+    """讀取輸出檔（與先前批次）中已有的 (來源, 項目) 與內文雜湊，讓同一則日記只留一筆。"""
     seen = SeenRecords(items=set(), hashes=set())
-    if not path.exists():
-        return seen
-    with path.open(encoding='utf-8') as f:
-        for line in f:
-            if line.strip():
-                record = json.loads(line)
-                # 轉址前（來源列出的網址）與轉址後的網址都算已蒐集
-                seen.items.add((record['source_id'], record['source_item_id']))
-                seen.items.add((record['source_id'], source_item_id(record['source_url'])))
-                seen.hashes.add(record['content_sha256'])
+    for path in paths:
+        if not path.exists():
+            continue
+        with path.open(encoding='utf-8') as f:
+            for line in f:
+                if line.strip():
+                    record = json.loads(line)
+                    # 轉址前（來源列出的網址）與轉址後的網址都算已蒐集
+                    seen.items.add((record['source_id'], record['source_item_id']))
+                    seen.items.add((record['source_id'], source_item_id(record['source_url'])))
+                    seen.hashes.add(record['content_sha256'])
     return seen
 
 
@@ -73,13 +74,15 @@ def collect(
     *,
     dataset_version: str,
     limit: int | None = None,
+    history: Iterable[Path] = (),
 ) -> CollectStats:
     """蒐集同一來源的網址並附加到 output。
 
-    已蒐集過的項目不再下載；內文和既有紀錄完全相同時不寫入。limit 限制這次最多下載幾則。
+    output 與 history（同一來源先前批次的檔案）中已蒐集過的項目不再下載；
+    內文和既有紀錄完全相同時不寫入。limit 限制這次最多下載幾則。
     """
     fetcher = fetcher or Fetcher()
-    seen = load_seen(output)
+    seen = load_seen(output, *history)
     output.parent.mkdir(parents=True, exist_ok=True)
     stats = CollectStats()
     fetched = 0
