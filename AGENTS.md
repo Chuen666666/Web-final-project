@@ -18,4 +18,9 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Keep daily jobs safe to retry and record which model version produced each prediction. Prevent train/test data leakage and evaluate metrics that fit the chosen task.
 - Present model output as a diary review and discussion aid. Medical diagnosis and treatment remain with the clinician.
 - Keep secrets in environment variables and large datasets or model binaries outside Git. Use `.env.example` for shared configuration examples.
-- Update the README, design docs, or this file when corresponding behavior or decisions change. Record planned work as planned and report what you verified.
+
+## Documentation
+
+- Update the root `README.md` and `AGENTS.md` with every repository change. Record the change and its impact in the README. Use `AGENTS.md` for the project context, decisions, or instructions agents will need when continuing the work.
+- Agents may add a directory-level `AGENTS.md` when that part of the project benefits from its own instructions. Its scope covers that directory and its descendants. Read the applicable files from the root down and keep shared rules at the common ancestor.
+- Use `README.md` and human-facing docs for setup, usage, and project decisions. Use `AGENTS.md` and linked agent-facing notes for implementation guidance, handoffs, and verification. Link to shared details from both when useful. Mark planned work clearly and record what was verified.

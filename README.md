@@ -28,6 +28,10 @@ python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 
 ## 協作文件
 
+每次改動都要更新根目錄的 `README.md` 和 `AGENTS.md`。在 `README.md` 記錄變更與影響，在 `AGENTS.md` 記錄接手工作需要的狀態、決策或操作指引。
+
+各模組可視需要新增自己的 `AGENTS.md`，適用於該資料夾和它的子目錄。給人閱讀的文件可整理使用方式、系統設計和決策，給 Agent 的文件可整理實作規範、交接與驗證。共用資訊可用連結互相參照。
+
 - [資料流、工作分組與交付接口](docs/architecture.md)
 - [資料來源、私人日記與儲存規劃](docs/database.md)
 - [模型訓練、評估與推論](docs/model.md)
