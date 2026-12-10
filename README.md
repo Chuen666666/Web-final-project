@@ -14,13 +14,17 @@
 
 ## 訓練資料
 
-有權限的組員可從主專案根目錄執行以下指令，把私有語料庫 clone 到旁邊的資料夾。
+研究語料存放在 [WebFinalProject_TrainingData（私有 GitHub repo）](https://github.com/Chuen666666/WebFinalProject_TrainingData)。組員接受邀請後，在 `Web-final-project` 根目錄執行以下指令，把資料 repo clone 到旁邊。
 
 ```sh
 git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../WebFinalProject_TrainingData
 ```
 
-爬蟲原始輸出寫入語料庫內的本機 `raw/`。確認來源允許組內分享及訓練後，將清理、去重、去識別的結果交付到 `processed/vNNN/`。資料格式與交接步驟見[私有語料庫 README](https://github.com/Chuen666666/WebFinalProject_TrainingData#readme)。主專案的開發與測試可使用合成範例。
+1. **爬蟲組**把原始輸出寫到 `../WebFinalProject_TrainingData/raw/`。Git 會忽略這個目錄裡的資料。
+2. **前處理組**確認來源允許組內分享及訓練後，把清理、去重、去識別的資料放進資料 repo 的 `processed/v001/`，一併交付 `diaries.jsonl` 和 `manifest.json`。後續批次使用新版本目錄。
+3. **訓練組**在資料 repo 執行 `git pull`，選定要使用的 `processed/` 版本，並記錄資料版本與 commit。
+
+欄位與合成檔案範例見[資料 repo 使用說明](https://github.com/Chuen666666/WebFinalProject_TrainingData#readme)。主專案的開發與測試使用合成資料。
 
 ## 目前進度
 
