@@ -125,6 +125,38 @@ class ParserAndCleanTests(unittest.TestCase):
         for noise in ('首頁', '版權', '路人留言'):
             self.assertNotIn(noise, joined)
 
+    def test_extract_paragraphs_reads_text_outside_p_tags_and_drops_link_only_blocks(self):
+        # 仿照真實網站：內文放在 <div>，頁首是只有連結的段落
+        html = """
+        <html><body>
+          <div class="header-box"><p><a href="/">日記站</a></p><p><a href="/login">Login</a></p></div>
+          <div class="entry">
+            <h3>十二月四日</h3>
+            <p><strong>天氣：</strong><span>陰天</span></p>
+            <div class="entry-body">今天一整天都在下雨，我待在家裡看書。<br>晚上和朋友通電話，聊得很開心。</div>
+            <p>今天讀了<a href="/books/1">這本書</a>，很喜歡。</p>
+          </div>
+        </body></html>
+        """
+        self.assertEqual(
+            extract_paragraphs(html),
+            [
+                '十二月四日',
+                '天氣：陰天',
+                '今天一整天都在下雨，我待在家裡看書。',
+                '晚上和朋友通電話，聊得很開心。',
+                '今天讀了這本書，很喜歡。',
+            ],
+        )
+
+    def test_extract_paragraphs_keeps_document_order_for_mixed_blocks(self):
+        html = '<article>第一段直接寫在 article 裡。<p>第二段。</p>第三段接在後面。</article>'
+        self.assertEqual(extract_paragraphs(html), ['第一段直接寫在 article 裡。', '第二段。', '第三段接在後面。'])
+
+    def test_extract_paragraphs_keeps_spaces_between_inline_tags(self):
+        html = '<article><p><strong>Born:</strong> <span>March 14, 1879</span>\n<span>in Ulm</span></p></article>'
+        self.assertEqual(extract_paragraphs(html), ['Born: March 14, 1879 in Ulm'])
+
     def test_mask_personal_info(self):
         text = (
             '信箱 a.b@example.com、手機 0912-345-678、市話 (02) 2345-6789、'
@@ -272,6 +304,25 @@ class CollectTests(unittest.TestCase):
         stats, _ = self.run_collect(routes, [URL])
         self.assertEqual(stats, CollectStats(failed=1))
         self.assertFalse(self.output.read_text(encoding='utf-8'))
+
+    def test_redirected_entry_is_recognized_on_rerun(self):
+        # 列表頁連到 /entries/1，網站轉址到 /entries/1/；重跑時不能再下載，否則 --limit 會一直卡在同幾則
+        final = f'{URL}/'
+        routes = {URL: FakeResponse(final, text=ENTRY_HTML), URL2: FakeResponse(URL2, text=SECOND_ENTRY_HTML)}
+        stats, _ = self.run_collect(routes, [URL, URL2], limit=1)
+        self.assertEqual(stats, CollectStats(added=1))
+        record = read_records(self.output)[0]
+        self.assertEqual(record['source_item_id'], '/entries/1')
+        self.assertEqual(record['source_url'], final)
+
+        stats, session = self.run_collect(routes, [URL, URL2], limit=1)
+        self.assertEqual(stats, CollectStats(added=1, skipped=1))
+        self.assertNotIn(URL, session.calls)
+
+        # 其他頁面直接連到轉址後的網址，也認得是同一則
+        stats, session = self.run_collect(routes, [final])
+        self.assertEqual(stats, CollectStats(skipped=1))
+        self.assertEqual(session.calls, [])
 
     def test_limit_leaves_rest_for_next_run(self):
         routes = {URL: FakeResponse(URL, text=ENTRY_HTML), URL2: FakeResponse(URL2, text=SECOND_ENTRY_HTML)}

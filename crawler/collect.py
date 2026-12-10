@@ -39,7 +39,9 @@ def load_seen(path: Path) -> SeenRecords:
         for line in f:
             if line.strip():
                 record = json.loads(line)
+                # 轉址前（來源列出的網址）與轉址後的網址都算已蒐集
                 seen.items.add((record['source_id'], record['source_item_id']))
+                seen.items.add((record['source_id'], source_item_id(record['source_url'])))
                 seen.hashes.add(record['content_sha256'])
     return seen
 
@@ -51,9 +53,10 @@ def crawl_entry(fetcher: Fetcher, source: Source, url: str, dataset_version: str
     text = normalize_text(extract_paragraphs(resp.text))
     if not text:
         raise CrawlError(f'找不到日記內文（可能由 JavaScript 產生）：{url}')
+    # source_item_id 用來源列出的網址，重跑時才認得出來；source_url 保留轉址後實際下載的網址
     return CorpusRecord(
         source_id=source.id,
-        source_item_id=source_item_id(resp.url),
+        source_item_id=source_item_id(url),
         source_url=resp.url,
         usage_basis=source.usage_basis,
         dataset_version=dataset_version,
@@ -99,12 +102,14 @@ def collect(
                 logger.warning('%s', exc)
                 stats.failed += 1
                 continue
-            if (record.source_id, record.source_item_id) in seen.items or record.content_sha256 in seen.hashes:
+            final_item = (record.source_id, source_item_id(record.source_url))
+            if final_item in seen.items or record.content_sha256 in seen.hashes:
                 stats.duplicate += 1
                 continue
             f.write(json.dumps(record.to_dict(), ensure_ascii=False) + '\n')
             f.flush()
             seen.items.add((record.source_id, record.source_item_id))
+            seen.items.add(final_item)
             seen.hashes.add(record.content_sha256)
             stats.added += 1
     return stats
