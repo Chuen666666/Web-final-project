@@ -87,11 +87,13 @@ function sampleDiaries(day) {
   });
 }
 
-export function createDemoDiaryApi({
+export function createDiaryApi({
+  includeSamples = false,
   now = () => new Date(), makeId = () => crypto.randomUUID(),
   wait = () => new Promise((resolve) => setTimeout(resolve, 600)),
 } = {}) {
-  const entries = new Map(sampleDiaries(today(now())).map((entry) => [entry.id, entry]));
+  const samples = includeSamples ? sampleDiaries(today(now())) : [];
+  const entries = new Map(samples.map((entry) => [entry.id, entry]));
   function current(id, version) {
     const entry = entries.get(id);
     if (!entry || entry.version !== version) throw new Error("日記已更新或刪除，請重新開啟後再試。");

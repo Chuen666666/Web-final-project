@@ -1,5 +1,5 @@
 import { emotionById, emotions, groupOf, statuses, today } from "./diary.js";
-import { escapeHtml as e, link, selectOptions, timeTag } from "./view-utils.js";
+import { escapeHtml as e, selectOptions, timeTag } from "./view-utils.js";
 
 const percent = new Intl.NumberFormat("zh-TW", { style: "percent", maximumFractionDigits: 1 });
 
@@ -12,7 +12,7 @@ function heading(title, subtitle) {
   return `<header class="page-heading"><h1>${title}</h1><p>${subtitle}</p></header>`;
 }
 
-function journalForm(entry) {
+function journalForm(entry, link) {
   return `<section class="panel editor" aria-labelledby="editor-title">
     <div class="panel-heading"><h2 id="editor-title">${entry ? "編輯內容" : "寫一篇日記"}</h2></div>
     <form data-submit="save" ${entry ? `data-version="${entry.version}"` : ""}>
@@ -34,23 +34,27 @@ function bars(summary) {
       <span class="bar-number">${count} 篇 · ${percent.format(ratio)}</span></li>`).join("")}</ul>`;
 }
 
-function filters(values, stats = false) {
+function hasFilters(values) {
+  return ["from", "to", "emotion"].some((key) => values.get(key));
+}
+
+function filters(values, link, stats = false) {
   const options = [...emotions, ...Object.entries(statuses).map(([id, name]) => ({ id, name }))];
   return `<form class="filters" data-submit="filter" aria-label="${stats ? "統計期間" : "日記篩選"}">
     <label>起始日期<input type="date" name="from" value="${e(values.get("from"))}"></label>
     <label>結束日期<input type="date" name="to" value="${e(values.get("to"))}"></label>
     ${stats ? "" : `<div class="emotion-filter"><label for="emotion-filter">情緒</label><select id="emotion-filter" name="emotion">${selectOptions(options, values.get("emotion"), "全部情緒")}</select></div>`}
     <button class="secondary">套用${stats ? "期間" : "篩選"}</button>
-    ${["from", "to", "emotion"].some((key) => values.get(key)) ? `<a data-nav href="${link(stats ? { view: "stats" } : {})}">清除</a>` : ""}
+    ${hasFilters(values) ? `<a data-nav href="${link(stats ? { view: "stats" } : {})}">清除</a>` : ""}
     <p class="form-error" role="alert" hidden></p>
   </form>`;
 }
 
-export function renderHome(entries, summary, values, error) {
-  return `${heading("我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
-    <div class="home-grid">${journalForm()}
+export function renderHome(entries, summary, values, error, link, demo) {
+  return `${heading(demo ? "示範日記" : "我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
+    <div class="home-grid">${journalForm(undefined, link)}
       <section class="panel snapshot" aria-labelledby="snapshot-title">
-        <div class="panel-heading"><h2 id="snapshot-title">情緒概覽</h2><a data-nav href="?view=stats">查看統計</a></div>
+        <div class="panel-heading"><h2 id="snapshot-title">情緒概覽</h2><a data-nav href="${link({ view: "stats" })}">查看統計</a></div>
         <p class="coverage"><strong>${summary.analyzed_count}</strong><span> / ${summary.total_diaries} 篇有情緒結果</span></p>
         ${bars(summary)}
         <p class="caption">以有有效情緒結果的日記為分母。</p>
@@ -58,21 +62,21 @@ export function renderHome(entries, summary, values, error) {
     </div>
     <section class="panel history" aria-labelledby="history-title">
       <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">${entries.length} 篇</span></div>
-      ${filters(values)}
+      ${filters(values, link)}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
       ${entries.length ? `<ul class="entries" role="list">${entries.map((entry) => `
         <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id })}">
           <div class="entry-copy"><h3>${e(entry.title || "未命名日記")}</h3><p>${e(entry.body.slice(0, 110))}</p></div>
           <div class="entry-meta">${badge(entry)}${timeTag(entry.entry_date)}</div>
-        </a></li>`).join("")}</ul>` : '<p class="empty padded">沒有符合條件的日記。</p>'}
+        </a></li>`).join("")}</ul>` : `<p class="empty padded">${hasFilters(values) ? "沒有符合條件的日記。" : "還沒有日記。可以從上方寫下第一篇。"}</p>`}
     </section>`;
 }
 
-export function renderStats(summary, values, error) {
+export function renderStats(summary, values, error, link) {
   return `${heading("情緒統計", "依日記日期回顧這段期間的情緒分布。")}
     <section class="panel stats" aria-labelledby="stats-title">
       <div class="panel-heading"><h2 id="stats-title">情緒分布</h2></div>
-      ${filters(values, true)}
+      ${filters(values, link, true)}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
       <div class="stats-body">
         <p class="coverage"><strong>${summary.analyzed_count}</strong><span> / ${summary.total_diaries} 篇有情緒結果</span></p>
@@ -83,8 +87,8 @@ export function renderStats(summary, values, error) {
     </section>`;
 }
 
-export function renderEntry(entry, edit) {
-  if (!entry) return `${heading("找不到這篇日記", "試閱日記的異動在重新整理後會清除。")}<a data-nav href="?">返回我的日記</a>`;
+export function renderEntry(entry, edit, link) {
+  if (!entry) return `${heading("找不到這篇日記", "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
   const group = groupOf(entry);
   const canAnalyze = group === "not_requested" || group === "failed";
   const message = {
@@ -94,8 +98,8 @@ export function renderEntry(entry, edit) {
     unclassified: "試閱分析未能找出單一明確情緒。",
   }[group] ?? "此標籤為目前日記版本的示範結果。";
 
-  return `<a class="back" data-nav href="?">返回我的日記</a>
-    ${edit ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry) : `
+  return `<a class="back" data-nav href="${link()}">返回日記列表</a>
+    ${edit ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link) : `
       <header class="page-heading"><h1>${e(entry.title || "未命名日記")}</h1><p>${timeTag(entry.entry_date)}${entry.sample ? " · 示例日記" : ""}</p></header>
       <div class="detail-grid">
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>
