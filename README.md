@@ -12,6 +12,16 @@
 
 研究語料用於模型開發，使用者日記預設僅供本人使用及其要求的分析。語料與私人日記採不同的儲存和存取流程。
 
+## 訓練資料
+
+有權限的組員可從主專案根目錄執行以下指令，把私有語料庫 clone 到旁邊的資料夾。
+
+```sh
+git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../WebFinalProject_TrainingData
+```
+
+爬蟲原始輸出寫入語料庫內的本機 `raw/`。確認來源允許組內分享及訓練後，將清理、去重、去識別的結果交付到 `processed/vNNN/`。資料格式與交接步驟見[私有語料庫 README](https://github.com/Chuen666666/WebFinalProject_TrainingData#readme)。主專案的開發與測試可使用合成範例。
+
 ## 目前進度
 
 Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。試閱站使用 Firebase Authentication 的 Google 提供者，可使用 Google 帳號登入。預載內容都是合成日記，試閱異動僅保存在目前登入工作區的頁面記憶體。模型、私人儲存與後端 API 待接入。
