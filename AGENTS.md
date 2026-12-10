@@ -20,6 +20,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Present model output as a diary review and discussion aid. Medical diagnosis and treatment remain with the clinician.
 - Keep secrets in environment variables and large datasets or model binaries outside Git. Use `.env.example` for shared configuration examples.
 - Frontend sign-in uses Firebase Authentication with the Google provider in `diary-chuen666666`. The public Web SDK settings are in `frontend/firebase-config.js`. Follow the deployment guide for authorized domains and test both sign-out and account changes when editing authentication.
+- The browser-only workspace starts empty for each Google account. Seed synthetic diaries only in the separate `?mode=demo` workspace. Direct demo links must work without initializing Firebase, and diary links and filters must preserve the current mode. Keep the two stores isolated when switching modes.
 
 ## Documentation
 

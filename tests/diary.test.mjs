@@ -1,10 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDemoDiaryApi, groupOf, readFilters, summarizeDiaries } from "../frontend/diary.js";
+import { createDiaryApi, groupOf, readFilters, summarizeDiaries } from "../frontend/diary.js";
 
 const now = () => new Date("2026-12-10T04:00:00Z");
-const newApi = (wait = async () => {}) => createDemoDiaryApi({ now, makeId: () => "created", wait });
+const newApi = (wait = async () => {}) => createDiaryApi({ now, makeId: () => "created", wait });
 const payload = { entry_date: "2026-12-10", body: "今天很開心。" };
+
+test("a new account starts empty and samples belong to a separate demo", async () => {
+  const account = newApi();
+  const demo = createDiaryApi({ includeSamples: true, now });
+  assert.deepEqual(await account.list(), []);
+  assert.equal((await account.summary()).total_diaries, 0);
+  assert.equal(await account.get("sample-0"), undefined);
+  const samples = await demo.list();
+  assert.ok(samples.length > 0 && samples.every((entry) => entry.sample));
+  assert.ok((await demo.summary()).analyzed_count > 0);
+  const { id } = await account.create(payload);
+  assert.equal(await demo.get(id), undefined);
+  await demo.remove(samples[0].id, samples[0].version);
+  assert.equal((await account.list()).length, 1);
+  assert.deepEqual(await newApi().list(), []);
+});
 
 test("statistics use eligible current results and count other statuses separately", () => {
   const entries = [

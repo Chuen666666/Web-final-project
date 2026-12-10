@@ -28,7 +28,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 ## 目前進度
 
-Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。試閱站使用 Firebase Authentication 的 Google 提供者，可使用 Google 帳號登入。預載內容都是合成日記，試閱異動僅保存在目前登入工作區的頁面記憶體。模型、私人儲存與後端 API 待接入。
+Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。使用 Google 帳號登入後從空白日記開始。也可開啟[免登入示範模式](https://final.chuen666666.com/?mode=demo)，以預載的合成日記試用相同操作。兩個模式各自在頁面記憶體中保存內容，重新整理後會重設。模型、私人儲存與後端 API 待接入。
 
 ## 在本機開啟現有試閱
 
@@ -38,7 +38,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 ```
 
-開啟 [本機 Web 試閱](http://127.0.0.1:8000/)。
+開啟 [本機 Web 試閱](http://127.0.0.1:8000/)或[本機免登入示範](http://127.0.0.1:8000/?mode=demo)。
 
 ## 協作文件
 

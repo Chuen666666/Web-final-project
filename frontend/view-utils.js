@@ -15,10 +15,6 @@ export function route(params = {}) {
   return "?" + new URLSearchParams(values);
 }
 
-export function link(params) {
-  return escapeHtml(route(params));
-}
-
 const dateFormatter = new Intl.DateTimeFormat("zh-TW", {
   dateStyle: "medium",
   timeZone: "Asia/Taipei",
