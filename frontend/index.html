@@ -12,15 +12,20 @@
   <a class="skip" href="#main">跳到主要內容</a>
   <aside class="sidebar">
     <a class="brand" href="?" data-nav>日記與情緒</a>
-    <nav aria-label="主選單">
+    <nav id="diary-nav" aria-label="主選單" hidden>
       <a href="?" data-nav data-section="home">我的日記</a>
       <a href="?view=stats" data-nav data-section="stats">情緒統計</a>
     </nav>
+    <div id="account" class="account" hidden>
+      <p id="account-name"></p>
+      <button type="button" class="account-signout" data-action="sign-out">登出</button>
+      <p id="account-error" role="alert" hidden></p>
+    </div>
   </aside>
   <div class="workspace">
-    <div class="notice"><strong>前端試閱</strong><span>請使用虛構內容。異動僅保留在此頁，重新整理後清除。</span></div>
+    <div id="diary-notice" class="notice" hidden><strong>前端試閱</strong><span>請使用虛構內容。異動僅保留在此頁，重新整理後清除。</span></div>
     <main id="main" tabindex="-1" aria-busy="true">
-      <p>正在開啟日記…</p>
+      <p role="status">正在確認登入狀態…</p>
       <noscript><p>請啟用 JavaScript 以使用前端試閱。</p></noscript>
     </main>
     <footer>本平台僅供日記回顧與醫療輔助理解。醫療診斷、治療和處置應以醫師的專業判斷為準。</footer>

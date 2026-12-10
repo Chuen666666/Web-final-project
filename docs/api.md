@@ -17,6 +17,7 @@
 
 ## 請求與狀態
 
+- 正式 API 接入時，前端使用 Firebase SDK 取得 ID token 並透過 HTTPS 的 `Authorization: Bearer` header 傳送。後端驗證 token、使用其中的帳號 UID 確認擁有者，並檢查每筆資料的授權。
 - 建立與修改以 JSON 傳送 `entry_date`、`body` 和可選的 `title`。以登入身分判定日記擁有者。後端應對每筆讀寫、推論和統計套用擁有者的存取檢查。
 - 分析結果附上日記版本、模型版本與標籤集版本。建議狀態為 `not_requested`、`pending`、`succeeded`、`failed`。成功但無可採用標籤的日記使用空情緒欄位，圖表與詳情標示為未判定。
 - 同一日記版本與模型版本的重複請求沿用同一筆分析，避免重複計數。修改後的版本待重新分析，舊版本分析完成時保留其版本歸屬。
