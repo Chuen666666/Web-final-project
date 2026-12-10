@@ -15,3 +15,14 @@ npx wrangler deploy
 ## 後續部署
 
 後端、資料庫、排程與推論服務待定。確認後再記錄各服務所需的環境變數、部署步驟和排程失敗時的檢查方式。
+
+## Google 登入
+
+網站透過 Firebase Authentication 的 Google 提供者登入，網站仍由 Cloudflare 提供。Firebase SDK 管理登入、登出及目前分頁工作階段。
+
+1. 在專案的 [Firebase Console](https://console.firebase.google.com/) 註冊 Web 應用程式，並在 Authentication 的登入方式啟用 Google。
+2. 將 `final.chuen666666.com` 加入 Authentication 的 Authorized domains。若要用獨立試閱網址測真實登入，另外授權該 hostname。
+3. 將 Firebase 提供的公開 Web SDK 設定填入 [`frontend/firebase-config.js`](../frontend/firebase-config.js)。只需要 `apiKey`、`authDomain`、`projectId` 與 `appId`。Google OAuth client secret 及服務帳號金鑰由雲端管理。
+4. 部署後使用 Google 帳號登入，確認日記頁可開啟；登出後確認回到登入頁。
+
+整合方式參考 [Firebase 的 Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin)。
