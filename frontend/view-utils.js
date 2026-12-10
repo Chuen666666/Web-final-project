@@ -19,22 +19,6 @@ export function link(params) {
   return escapeHtml(route(params));
 }
 
-export function webUrl(value) {
-  try {
-    const url = new URL(value);
-    return ["https:", "http:"].includes(url.protocol) ? url.href : "";
-  } catch {
-    return "";
-  }
-}
-
-export function returnUrl(value) {
-  if (!value?.startsWith("?")) return "?";
-  const params = new URLSearchParams(value);
-  if (!["search", "categories", null].includes(params.get("view"))) return "?";
-  return "?" + params.toString();
-}
-
 const dateFormatter = new Intl.DateTimeFormat("zh-TW", {
   dateStyle: "medium",
   timeZone: "Asia/Taipei",
