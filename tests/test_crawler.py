@@ -404,6 +404,32 @@ class CliTests(unittest.TestCase):
             main(['--sources', str(path), '--dataset-version', 'v0'])
         self.assertIn('usage_basis', err.getvalue())
 
+    def test_cli_requires_data_repo_when_output_is_not_given(self):
+        path = self.write_sources([SOURCE_CONFIG])
+        missing = self.dir / 'WebFinalProject_TrainingData'
+        with (
+            mock.patch('crawler.__main__.DATA_REPO', missing),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+            self.assertRaises(SystemExit),
+        ):
+            main(['--sources', str(path), '--dataset-version', 'v0'])
+        self.assertIn('WebFinalProject_TrainingData', err.getvalue())
+        self.assertFalse(missing.exists())
+
+    def test_cli_writes_to_data_repo_raw_by_default(self):
+        path = self.write_sources([SOURCE_CONFIG])
+        data_repo = self.dir / 'WebFinalProject_TrainingData'
+        data_repo.mkdir()
+        fake = make_fetcher({URL: FakeResponse(URL, text=ENTRY_HTML)}, min_interval=0)[0]
+        with (
+            mock.patch('crawler.__main__.DATA_REPO', data_repo),
+            mock.patch('crawler.__main__.Fetcher', lambda **_: fake),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = main(['--sources', str(path), '--dataset-version', 'v0'])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(read_records(data_repo / 'raw' / 'corpus.jsonl')), 1)
+
     def test_cli_collects_and_reports_broken_feed(self):
         feed = f'{BASE}/feed.xml'
         path = self.write_sources([{**SOURCE_CONFIG, 'feeds': [feed]}])
