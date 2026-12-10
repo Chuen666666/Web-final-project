@@ -3,34 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="依關鍵字或情緒搜尋文章，查看整體情緒分布並查閱來源。">
-  <title>文章情緒分析</title>
+  <meta name="description" content="寫下日常，回顧日記中表達的情緒。">
+  <title>日記與情緒</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">跳到主要內容</a>
-  <header class="site-header">
-    <div class="frame header-inner">
-      <a class="wordmark" href="?" aria-label="文章情緒分析首頁">
-        <span class="wordmark-mark" aria-hidden="true"></span>文章情緒分析
-      </a>
-      <nav class="primary-nav" aria-label="主導覽">
-        <a href="?" data-section="home">分析總覽</a>
-        <a href="?view=categories" data-section="categories">文章分類</a>
-      </nav>
-      <a class="admin-link" href="?view=admin" data-section="admin">管理後台</a>
-    </div>
-  </header>
-  <main id="main" class="frame main" tabindex="-1" aria-busy="true">
-    <p class="loading" role="status">正在載入情緒分析…</p>
-    <noscript><p>啟用 JavaScript 即可搜尋與瀏覽文章。</p></noscript>
-  </main>
-  <footer class="site-footer">
-    <div class="frame footer-inner">
-      <span>文章情緒分析</span>
-      <span>前端試閱版</span>
-    </div>
-  </footer>
+  <a class="skip" href="#main">跳到主要內容</a>
+  <aside class="sidebar">
+    <a class="brand" href="?" data-nav>日記與情緒</a>
+    <nav aria-label="主選單">
+      <a href="?" data-nav data-section="home">我的日記</a>
+      <a href="?view=stats" data-nav data-section="stats">情緒統計</a>
+    </nav>
+  </aside>
+  <div class="workspace">
+    <div class="notice"><strong>前端試閱</strong><span>請使用虛構內容。異動僅保留在此頁，重新整理後清除。</span></div>
+    <main id="main" tabindex="-1" aria-busy="true">
+      <p>正在開啟日記…</p>
+      <noscript><p>請啟用 JavaScript 以使用前端試閱。</p></noscript>
+    </main>
+    <footer>本平台僅供日記回顧與醫療輔助理解。醫療診斷、治療和處置應以醫師的專業判斷為準。</footer>
+  </div>
+  <p id="announcement" class="sr-only" role="status"></p>
 </body>
 </html>

@@ -1,109 +1,117 @@
-import { adminTab, changeWorkspace, renderAdmin } from "./admin.js";
-import { loadCatalog } from "./catalog.js";
-import { renderPublic } from "./public-views.js";
+import { createDemoDiaryApi, readFilters, summarizeDiaries } from "./diary.js";
+import { renderEntry, renderHome, renderStats } from "./diary-views.js";
 import { route } from "./view-utils.js";
 
+const api = createDemoDiaryApi();
 const main = document.querySelector("main");
-const siteName = "文章情緒分析";
-const views = new Set(["home", "search", "categories", "article", "original", "admin"]);
-let saving = false;
+const announcement = document.querySelector("#announcement");
+let renderId = 0;
+const currentParams = () => new URLSearchParams(location.search);
 
-async function render(feedback) {
-  const params = new URLSearchParams(window.location.search);
-  const view = params.get("view") || "home";
-  const section = view === "admin" ? view : view === "categories" ? view : "home";
-
-  for (const item of document.querySelectorAll("[data-section]")) {
-    if (item.dataset.section === section) item.setAttribute("aria-current", "page");
+async function render({ focus = false } = {}) {
+  const id = ++renderId;
+  const params = currentParams();
+  const view = params.get("view");
+  document.querySelectorAll("[data-section]").forEach((item) => {
+    if (item.dataset.section === (view === "stats" ? "stats" : "home")) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
-  }
+  });
 
+  let html;
   try {
-    if (!views.has(view)) {
-      document.title = "找不到頁面｜" + siteName;
-      main.innerHTML = `<div class="empty-state">
-        <h1>找不到頁面</h1><a class="text-link" href="?">返回分析總覽</a>
-      </div>`;
-      return;
+    if (view === "entry" || view === "edit") {
+      html = renderEntry(await api.get(params.get("id")), view === "edit");
+    } else {
+      let filters;
+      let error;
+      try { filters = readFilters(params); } catch (problem) { error = problem.message; }
+      if (view === "stats") {
+        const summary = error ? summarizeDiaries([]) : await api.summary({ from: filters.from, to: filters.to });
+        html = renderStats(summary, params, error);
+      } else {
+        const [entries, summary] = await Promise.all([error ? [] : api.list(filters), api.summary()]);
+        html = renderHome(entries, summary, params, error);
+      }
     }
-    const catalog = await loadCatalog();
-    const page = view === "admin" ? renderAdmin(catalog, params, feedback) : renderPublic(view, catalog, params);
-    document.title = page.title + "｜" + siteName;
-    main.innerHTML = page.html;
-    if (feedback) document.querySelector("#admin-feedback")?.focus();
-  } catch (error) {
-    document.title = "資料載入失敗｜" + siteName;
-    main.innerHTML = `<div class="empty-state" role="alert">
-      <h1>暫時無法載入情緒分析</h1>
-      <p>請檢查連線後再試一次。</p>
-      <button type="button" class="button neutral" id="retry-load">重新載入</button>
-    </div>`;
-    console.error(error);
-  } finally {
-    main.setAttribute("aria-busy", "false");
+  } catch {
+    html = '<h1>暫時無法開啟日記</h1><button class="secondary" data-action="retry">再試一次</button>';
+  }
+  if (id !== renderId) return;
+  main.innerHTML = html;
+  main.setAttribute("aria-busy", "false");
+  document.title = (main.querySelector("h1")?.textContent ?? "日記") + "｜日記與情緒";
+  if (focus) main.focus();
+}
+
+function go(url, message) {
+  history.pushState(null, "", url);
+  scrollTo(0, 0);
+  if (message) announcement.textContent = message;
+  return render({ focus: true });
+}
+
+function showError(container, error) {
+  const target = container.querySelector(".form-error");
+  if (target) {
+    target.textContent = error.message;
+    target.hidden = false;
   }
 }
 
-main.addEventListener("click", (event) => {
-  const filterToggle = event.target.closest("[data-filter-toggle]");
-  if (filterToggle) {
-    const panel = document.getElementById(filterToggle.getAttribute("aria-controls"));
-    panel.hidden = !panel.hidden;
-    filterToggle.setAttribute("aria-expanded", String(!panel.hidden));
+document.addEventListener("click", async (event) => {
+  const anchor = event.target.closest("a[data-nav]");
+  if (anchor && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    await go(anchor.getAttribute("href"));
+    return;
   }
-  if (event.target.closest("#retry-load")) {
-    main.setAttribute("aria-busy", "true");
-    main.innerHTML = '<p class="loading" role="status">正在載入情緒分析…</p>';
-    render();
-  }
-});
-
-main.addEventListener("change", (event) => {
-  const field = event.target;
-  if (field.matches("[data-submit-on-change]")) field.form.requestSubmit();
-
-  if (field.id === "select-all-articles" || field.name === "articleId") {
-    const form = field.form;
-    const rows = [...form.querySelectorAll('input[name="articleId"]')];
-    const selectAll = form.querySelector("#select-all-articles");
-    if (field === selectAll) {
-      for (const row of rows) row.checked = selectAll.checked;
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const { action, version } = button.dataset;
+  const entryId = currentParams().get("id");
+  const startingLocation = location.search;
+  button.disabled = true;
+  try {
+    if (action === "retry") return await render();
+    if (action === "delete") {
+      await api.remove(entryId, Number(version));
+      await go("?", "已刪除日記。");
+    } else if (action === "analyze") {
+      const done = api.analyze(entryId, Number(version));
+      await render();
+      await done;
+      if (location.search === startingLocation) await render();
     }
-    const selected = rows.filter((row) => row.checked).length;
-    selectAll.checked = selected === rows.length;
-    selectAll.indeterminate = selected > 0 && selected < rows.length;
-  }
+  } catch (error) {
+    if (location.search === startingLocation) showError(main, error);
+  } finally { button.disabled = false; }
 });
 
 main.addEventListener("submit", async (event) => {
-  const action = event.target.dataset.adminAction;
-  if (!action) return;
-
+  const form = event.target;
+  if (!form.dataset.submit) return;
   event.preventDefault();
-  if (saving) return;
-  saving = true;
+  const values = new FormData(form);
   const submitter = event.submitter;
+  if (submitter?.disabled) return;
   if (submitter) submitter.disabled = true;
-
   try {
-    const data = new FormData(event.target);
-    const catalog = await loadCatalog();
-    const message = changeWorkspace(catalog, action, data);
-    if (action === "save") {
-      const tab = adminTab(new URLSearchParams(window.location.search));
-      history.replaceState(null, "", route({ view: "admin", tab }));
+    const params = currentParams();
+    if (form.dataset.submit === "filter") {
+      const filters = readFilters(values);
+      await go(route({ view: params.get("view") === "stats" ? "stats" : "", ...filters }));
+      return;
     }
-    await render({ message });
+    const payload = Object.fromEntries(values);
+    const id = params.get("id");
+    const entry = form.dataset.version
+      ? await api.update(id, Number(form.dataset.version), payload)
+      : await api.create(payload);
+    await go(route({ view: "entry", id: entry.id }), "日記已儲存。");
   } catch (error) {
-    const feedback = document.querySelector("#admin-feedback");
-    feedback.classList.add("has-error");
-    feedback.setAttribute("role", "alert");
-    feedback.textContent = error.message;
-    feedback.focus();
-  } finally {
-    if (submitter) submitter.disabled = false;
-    saving = false;
-  }
+    showError(form, error);
+  } finally { if (submitter) submitter.disabled = false; }
 });
 
+addEventListener("popstate", () => render({ focus: true }));
 render();

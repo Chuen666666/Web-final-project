@@ -10,7 +10,7 @@
 npx wrangler deploy
 ```
 
-發布後開啟首頁與[帶篩選條件的搜尋結果](https://final.chuen666666.com/?view=search&category=method)，確認文章列表可正常載入。若有異常，可在 Cloudflare 的 Workers & Pages 介面檢查 `web-final-project` 的最新部署版本和 Custom Domain 設定。
+發布日記版後，開啟首頁與[情緒統計](https://final.chuen666666.com/?view=stats)，確認合成日記、示範分析及期間統計可正常使用。若有異常，可在 Cloudflare 的 Workers & Pages 介面檢查 `web-final-project` 的最新部署版本和 Custom Domain 設定。
 
 ## 後續部署
 
