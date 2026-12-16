@@ -10,7 +10,7 @@
 npx wrangler deploy
 ```
 
-發布日記版後，開啟首頁與[情緒統計](https://final.chuen666666.com/?view=stats)，確認合成日記、示範分析及期間統計可正常使用。若有異常，可在 Cloudflare 的 Workers & Pages 介面檢查 `web-final-project` 的最新部署版本和 Custom Domain 設定。
+發布日記版後，開啟首頁確認登入與示範入口。用[免登入示範模式](https://final.chuen666666.com/?mode=demo)和[示範情緒統計](https://final.chuen666666.com/?mode=demo&view=stats)確認範例、示範分析與期間統計可使用。登入帳號後確認日記從空白開始。若有異常，可在 Cloudflare 的 Workers & Pages 介面檢查 `web-final-project` 的最新部署版本和 Custom Domain 設定。
 
 ## 後續部署
 

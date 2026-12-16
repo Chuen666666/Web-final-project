@@ -48,12 +48,13 @@ button, input, select { min-height: 2.65rem; }
 .account-signout { background: transparent; color: #f5f7f2; border: 1px solid #95ad9b; margin-top: .45rem; }
 .account-signout:focus-visible { outline-color: #c6dfba; }
 .account #account-error { color: #ffe3da; margin-top: .35rem; }
-body:not([data-signed-in]) .sidebar { position: static; width: auto; padding: 1rem max(1rem, calc((100% - 75rem) / 2)); }
-body:not([data-signed-in]) .workspace { margin-left: 0; }
+body:not([data-workspace]) .sidebar { position: static; width: auto; padding: 1rem max(1rem, calc((100% - 75rem) / 2)); }
+body:not([data-workspace]) .workspace { margin-left: 0; }
 .sign-in { max-width: 31rem; padding: clamp(1.25rem, 5vw, 2.35rem); margin: 2rem auto; }
 .sign-in h1 { font-size: clamp(1.6rem, 5vw, 2rem); }
 .sign-in p { margin-top: .65rem; }
-.sign-in button { margin-top: 1.15rem; }
+.sign-in-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: 1.15rem; }
+.sign-in-actions a { display: inline-flex; align-items: center; min-height: 2.65rem; font-size: .875rem; font-weight: 650; }
 .workspace { margin-left: 14rem; padding: 1.55rem clamp(1rem, 4.1vw, 4rem) 0; }
 .workspace > * { max-width: 75rem; margin-inline: auto; }
 .notice { display: flex; flex-wrap: wrap; gap: .1rem .7rem; font-size: .875rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: .85rem; }
