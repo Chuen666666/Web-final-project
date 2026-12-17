@@ -1,0 +1,15 @@
+[
+  {
+    "id": "chinese-medd",
+    "name": "Chinese Multi-Emotion Dialogue Dataset（Johnson8187，Hugging Face）",
+    "usage_basis": "MIT License（資料集卡片 license: mit），Lin, Cheng-Yen (2024), https://huggingface.co/datasets/Johnson8187/Chinese_Multi-Emotion_Dialogue_Dataset 版本 f3854f9489071a4dc0bb69f2366d95095837ce68。允許使用、修改與再散布，須保留著作權與授權聲明。資料集說明內容含日常對話、電影對白與 AI 生成對話，電影對白的權利由上傳者聲明，於報告中註明。",
+    "language": "zh-Hant",
+    "datasets": [
+      {
+        "url": "https://huggingface.co/datasets/Johnson8187/Chinese_Multi-Emotion_Dialogue_Dataset/raw/f3854f9489071a4dc0bb69f2366d95095837ce68/data.csv",
+        "text_column": "text",
+        "label_column": "emotion"
+      }
+    ]
+  }
+]

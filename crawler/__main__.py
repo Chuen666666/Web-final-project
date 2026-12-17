@@ -7,7 +7,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .collect import collect
+from .collect import CollectStats, collect
+from .datasets import collect_datasets
 from .discover import discover_feed, discover_listing, discover_sitemap
 from .fetcher import CrawlError, Fetcher
 from .sources import Source, SourceConfigError, load_sources
@@ -100,10 +101,20 @@ def main(argv: list[str] | None = None) -> int:
             history = [path for path in sorted(output.parent.glob('*.jsonl')) if path != output]
         else:
             output, history = args.output, []
-        urls, failed_entries = gather_urls(source, fetcher)
-        stats = collect(
-            source, urls, output, fetcher, dataset_version=dataset_version, limit=args.limit, history=history
-        )
+        stats, failed_entries = CollectStats(), 0
+        if source.datasets:
+            stats, failed_entries = collect_datasets(
+                source, output, fetcher, dataset_version=dataset_version, limit=args.limit, history=history
+            )
+        if source.urls or source.feeds or source.sitemaps or source.listings:
+            urls, failed_urls = gather_urls(source, fetcher)
+            remaining = None if args.limit is None else max(args.limit - stats.added, 0)
+            page_stats = collect(
+                source, urls, output, fetcher, dataset_version=dataset_version, limit=remaining, history=history
+            )
+            for name in ('added', 'skipped', 'duplicate', 'failed'):
+                setattr(stats, name, getattr(stats, name) + getattr(page_stats, name))
+            failed_entries += failed_urls
         print(
             f'[{source.id}] 新增 {stats.added} 則，已蒐集過略過 {stats.skipped} 則，'
             f'內容重複 {stats.duplicate} 則，失敗 {stats.failed} 則，入口讀取失敗 {failed_entries} 個。'

@@ -15,11 +15,23 @@ class SourceConfigError(ValueError):
 
 
 @dataclass(frozen=True)
+class DatasetFile:
+    """授權允許訓練的已發布資料集檔案（UTF-8 CSV），每列一則語料。
+
+    url 應指向固定版本，讓同一份設定每次取得相同內容；label_column 是來源原有的標籤。
+    """
+
+    url: str
+    text_column: str
+    label_column: str | None = None
+
+
+@dataclass(frozen=True)
 class Source:
     """一個已確認可擷取並用於模型訓練的語料來源。
 
-    urls 是直接指定的日記網址；feeds、sitemaps、listings 用來自動找網址。
-    只會下載 hosts 內網站的網址，hosts 未指定時由上述網址推得。
+    urls 是直接指定的日記網址；feeds、sitemaps、listings 用來自動找網址；
+    datasets 是直接下載的資料集檔案。只會下載 hosts 內網站的網址，hosts 未指定時由上述網址推得。
     """
 
     id: str
@@ -32,6 +44,7 @@ class Source:
     listings: list[str] = field(default_factory=list)
     link_pattern: str | None = None
     hosts: frozenset[str] = frozenset()
+    datasets: list[DatasetFile] = field(default_factory=list)
 
     def allows(self, url: str) -> bool:
         return urlsplit(url).netloc in self.hosts
@@ -51,16 +64,40 @@ def _required_text(raw: dict, key: str, source_id: str) -> str:
     return value.strip()
 
 
+def _dataset_files(raw: dict, source_id: str) -> list[DatasetFile]:
+    value = raw.get('datasets', [])
+    if not isinstance(value, list):
+        raise SourceConfigError(f'來源 {source_id} 的 datasets 必須是清單')
+    files = []
+    for item in value:
+        if not isinstance(item, dict):
+            raise SourceConfigError(f'來源 {source_id} 的 datasets 每一項都必須是物件')
+        url, text_column = item.get('url'), item.get('text_column')
+        label_column = item.get('label_column')
+        if not isinstance(url, str) or urlsplit(url).scheme not in ('http', 'https'):
+            raise SourceConfigError(f'來源 {source_id} 的 datasets 缺少有效的 url')
+        if not isinstance(text_column, str) or not text_column.strip():
+            raise SourceConfigError(f'來源 {source_id} 的 datasets 缺少 text_column')
+        if label_column is not None and (not isinstance(label_column, str) or not label_column.strip()):
+            raise SourceConfigError(f'來源 {source_id} 的 datasets label_column 必須是欄位名稱')
+        files.append(
+            DatasetFile(url=url, text_column=text_column.strip(), label_column=label_column and label_column.strip())
+        )
+    return files
+
+
 def parse_source(raw: dict) -> Source:
     source_id = raw.get('id')
     if not isinstance(source_id, str) or not SOURCE_ID.match(source_id):
         raise SourceConfigError(f'來源 id 只能使用小寫英數字、- 和 _：{source_id!r}')
 
     lists = {key: _string_list(raw, key, source_id) for key in ('urls', 'feeds', 'sitemaps', 'listings')}
-    if not any(lists.values()):
-        raise SourceConfigError(f'來源 {source_id} 至少要有 urls、feeds、sitemaps 或 listings 其中之一')
+    datasets = _dataset_files(raw, source_id)
+    if not any(lists.values()) and not datasets:
+        raise SourceConfigError(f'來源 {source_id} 至少要有 urls、feeds、sitemaps、listings 或 datasets 其中之一')
 
-    hosts = raw.get('hosts') or [urlsplit(url).netloc for urls in lists.values() for url in urls]
+    entry_urls = [url for urls in lists.values() for url in urls] + [dataset.url for dataset in datasets]
+    hosts = raw.get('hosts') or [urlsplit(url).netloc for url in entry_urls]
     if not isinstance(hosts, list) or not all(isinstance(host, str) and host for host in hosts):
         raise SourceConfigError(f'來源 {source_id} 的 hosts 必須是網域清單')
 
@@ -71,6 +108,7 @@ def parse_source(raw: dict) -> Source:
         language=_required_text(raw, 'language', source_id),
         link_pattern=raw.get('link_pattern') or None,
         hosts=frozenset(hosts),
+        datasets=datasets,
         **lists,
     )
 
