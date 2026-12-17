@@ -34,7 +34,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 
 課程要求繳交 Thesis、Poster、Website，網站盡可能用到 HTML、CSS、JavaScript、PHP、MySQL、Ajax 與資料視覺化，需有互動式頁面和至少 2 個功能，自行架設 Server（課程使用 Apache + PHP + MySQL），並提供系統架構圖。**2027/01/01 截止並找老師 demo，2027/01/08 聯合展覽。**
 
-完成一項就在 PR 中把 `[ ]` 改成 `[x]`。進行中的項目標註「進行中」。
+這份清單與[線上待辦清單](https://claude.ai/artifact/HBh3YLmMMTrnp8R1vm3fB7)同步（線上版需登入 claude.ai 才看得到資料）。完成一項就在 PR 中把 `[ ]` 改成 `[x]`。進行中的項目標註「進行中」。
 
 ### Thesis
 
@@ -66,10 +66,10 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 **A 語料蒐集與前處理**
 
 - [ ] 確認候選日記來源的條款、robots.txt 與訓練許可（進行中）
-- [ ] 爬蟲輸出改成語料欄位，寫到訓練資料 repo 的 `raw/`（進行中，`feature/diary-crawler`）
+- [ ] 爬蟲輸出改成語料欄位，寫到訓練資料 repo 的 `raw/`（`feature/diary-crawler`）（進行中）
 - [ ] 前處理：清理、去重、去識別
 - [ ] 交付 `processed/v001/` 的 `diaries.jsonl` 與 `manifest.json`
-- [ ] 將 `feature/diary-crawler` 開 PR 合併
+- [ ] Push `feature/diary-crawler` 未推送的 commit 並開 PR
 
 **B 模型訓練與評估**
 
@@ -81,7 +81,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 **C 後端 API 與統計**
 
 - [ ] 選定後端與資料庫（課程要求 PHP + MySQL，需和組員討論）
-- [ ] 實作日記 CRUD API 與登入驗證
+- [ ] 實作日記 CRUD API 與 Firebase ID token 驗證
 - [ ] 分析狀態與重試流程
 - [ ] 期間情緒統計 API（`emotion-summary`）
 
@@ -89,7 +89,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 
 - [x] Google 登入與免登入示範模式
 - [x] 寫日記、編輯、篩選與期間統計試閱
-- [ ] 把 `frontend/diary.js` 資料介面接到後端 API
+- [ ] 把 `diary.js` 資料介面接到後端 API
 - [ ] 就診或諮詢分享頁（後續）
 
 ### 系統架構圖
