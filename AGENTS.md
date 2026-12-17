@@ -8,6 +8,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Before merging, verify the change, run relevant tests and configured CI checks, resolve conflicts, and describe the change in the PR. Report checks you could not run. Peer review is optional and authors may merge their own verified PRs.
 - GitHub Actions runs `Validate changes` on pull requests. `main` requires this check, a pull request, and GitHub's normal mergeability checks. Force pushes and deletion are blocked.
 - Open, ready pull requests from repository branches into `main` merge automatically after validation and GitHub's merge requirements pass. Fork pull requests run validation under GitHub's contributor approval settings and are merged by a maintainer.
+- After a PR merges, clean up its branch. Verify that the latest remote tip was included in the merge and that no open PR uses the branch as its head or base. Delete the merged branch from this repository's remote, run `git fetch --prune origin`, and remove the matching local branch with `git branch -d` after updating `main`. Apply the same checks when cleaning up older branches. Preserve protected branches, active work, and unmerged commits.
 
 ## Development
 
