@@ -17,12 +17,14 @@ from crawler import (
     Fetcher,
     SourceConfigError,
     collect,
+    collect_datasets,
     discover_listing,
     discover_sitemap,
     extract_paragraphs,
     load_sources,
     mask_personal_info,
     normalize_text,
+    parse_dataset_rows,
     parse_feed,
     parse_links,
     parse_source,
@@ -67,6 +69,7 @@ class FakeResponse:
         self.url = url
         self.status_code = status_code
         self.text = text
+        self.content = text.encode('utf-8')
         self.headers = headers or {}
         self.encoding = 'utf-8'
         self.apparent_encoding = 'utf-8'
@@ -380,6 +383,85 @@ class DiscoverTests(unittest.TestCase):
         routes = {page: FakeResponse(page, text='<a href="/entries/1">a</a><a href="/entries/1">b</a>')}
         fetcher, _, _ = make_fetcher(routes, min_interval=0)
         self.assertEqual(discover_listing(fetcher, page), [URL])
+
+
+# 合成的資料集 CSV：內容由專案編寫，格式仿照 Hugging Face 上的 CSV 資料集
+DATASET_URL = 'https://data.example.com/datasets/demo/raw/abc123/data.csv'
+DATASET_CSV = (
+    '\ufefftext,emotion\n'
+    '今天考完試，終於可以好好睡一覺。,開心語調\n'
+    '"明天要上台報告，有點擔心,怕會忘詞",關切語調\n'
+    ',平淡語氣\n'
+    '今天考完試，終於可以好好睡一覺。,開心語調\n'
+    '有事寄信到 someone@example.com,平淡語氣\n'
+)
+DATASET_SOURCE = {
+    'id': 'synthetic-dataset',
+    'name': '合成資料集',
+    'usage_basis': '測試用合成資料',
+    'language': 'zh-Hant',
+    'datasets': [{'url': DATASET_URL, 'text_column': 'text', 'label_column': 'emotion'}],
+}
+
+
+class DatasetTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.output = Path(self.tmp.name) / 'raw' / 'synthetic-dataset' / 'b1.jsonl'
+        self.source = parse_source(DATASET_SOURCE)
+
+    def run_collect(self, routes, **kwargs):
+        fetcher = make_fetcher(routes, min_interval=0)[0]
+        return collect_datasets(self.source, self.output, fetcher, dataset_version='v0-test', **kwargs)
+
+    def test_dataset_source_needs_url_and_text_column(self):
+        self.assertEqual(self.source.hosts, frozenset({'data.example.com'}))
+        for bad in ({'text_column': 'text'}, {'url': DATASET_URL}, {'url': 'data.csv', 'text_column': 'text'}):
+            with self.subTest(bad=bad), self.assertRaises(SourceConfigError):
+                parse_source({**DATASET_SOURCE, 'datasets': [bad]})
+
+    def test_rows_keep_source_label_and_row_ids(self):
+        rows = list(parse_dataset_rows(DATASET_CSV, self.source, self.source.datasets[0], 'v0'))
+        self.assertEqual(len(rows), 5)
+        self.assertIsNone(rows[2])  # 空白內文
+        first, second = rows[0], rows[1]
+        self.assertEqual(first.source_item_id, '/datasets/demo/raw/abc123/data.csv#row-1')
+        self.assertEqual(first.source_url, f'{DATASET_URL}#row-1')
+        self.assertEqual(first.label, '開心語調')
+        self.assertEqual(second.text, '明天要上台報告，有點擔心,怕會忘詞')
+        self.assertEqual(rows[4].text, '有事寄信到 [EMAIL]')
+
+    def test_collect_writes_dedupes_and_reruns_safely(self):
+        routes = {DATASET_URL: FakeResponse(DATASET_URL, text=DATASET_CSV)}
+        stats, failed_files = self.run_collect(routes)
+        self.assertEqual((stats, failed_files), (CollectStats(added=3, duplicate=1, failed=1), 0))
+        records = read_records(self.output)
+        self.assertEqual([r['label'] for r in records], ['開心語調', '關切語調', '平淡語氣'])
+        self.assertTrue(all(r['usage_basis'] == '測試用合成資料' for r in records))
+
+        stats, _ = self.run_collect(routes, history=[])
+        self.assertEqual(stats, CollectStats(skipped=3, duplicate=1, failed=1))
+        self.assertEqual(len(read_records(self.output)), 3)
+
+    def test_limit_leaves_rest_for_next_run(self):
+        routes = {DATASET_URL: FakeResponse(DATASET_URL, text=DATASET_CSV)}
+        self.assertEqual(self.run_collect(routes, limit=1)[0].added, 1)
+        self.assertEqual(self.run_collect(routes, limit=1)[0].added, 1)
+        self.assertEqual(len(read_records(self.output)), 2)
+
+    def test_missing_column_or_unreachable_file_counts_as_failed_file(self):
+        routes = {DATASET_URL: FakeResponse(DATASET_URL, text='content,mood\n你好,開心\n')}
+        with self.assertLogs('crawler', level='WARNING'):
+            self.assertEqual(self.run_collect(routes), (CollectStats(), 1))
+        with self.assertLogs('crawler', level='WARNING'):
+            self.assertEqual(self.run_collect({}), (CollectStats(), 1))
+
+    def test_project_sources_file_is_valid(self):
+        sources = load_sources(Path(__file__).resolve().parents[1] / 'crawler' / 'sources.json')
+        self.assertEqual(list(sources), ['chinese-medd'])
+        dataset = sources['chinese-medd'].datasets[0]
+        self.assertRegex(dataset.url, r'/raw/[0-9a-f]{40}/data\.csv$')  # 固定版本
 
 
 class CliTests(unittest.TestCase):
