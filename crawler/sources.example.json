@@ -1,0 +1,11 @@
+[
+  {
+    "id": "example-diary",
+    "name": "範例日記網站（僅示範格式，不是真實來源）",
+    "usage_basis": "範例：記錄來源條款網址、授權方式或同意書編號，以及允許擷取與訓練的範圍",
+    "language": "zh-Hant",
+    "feeds": ["https://diary.example.com/feed.xml"],
+    "listings": ["https://diary.example.com/entries"],
+    "link_pattern": "/entries/\\d+$"
+  }
+]

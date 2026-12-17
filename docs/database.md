@@ -12,7 +12,7 @@
 | `text`、`language` | 清理後、適合標註和訓練的文字及語言 |
 | `group_key`、`label` | 在許可範圍內為相同作者或近重複內容分組，並保存訓練標註 |
 
-依來源識別碼和內容去重，清理時移除姓名、聯絡方式、精確地點等可識別資訊。保存原始內容前，先確認來源許可與重現實驗的需要。原始輸出留在本機 `raw/`，獲准分享及訓練的去識別批次放在私有 [WebFinalProject_TrainingData](https://github.com/Chuen666666/WebFinalProject_TrainingData) 的 `processed/vNNN/`。公開主儲存庫的開發與測試使用合成資料。
+依來源識別碼和內容去重，清理時移除姓名、聯絡方式、精確地點等可識別資訊。[爬蟲](../crawler/README.md)依上表輸出 JSON Lines，以 `(source_id, source_item_id)` 與內文雜湊去重，並遮蔽電子郵件、電話和網址；`group_key`、`label` 留空，姓名和地點的去識別由前處理負責。保存原始內容前，先確認來源許可與重現實驗的需要。原始輸出留在本機 `raw/`，獲准分享及訓練的去識別批次放在私有 [WebFinalProject_TrainingData](https://github.com/Chuen666666/WebFinalProject_TrainingData) 的 `processed/vNNN/`。公開主儲存庫的開發與測試使用合成資料。
 
 ## 私人日記
 
