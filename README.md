@@ -34,7 +34,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 
 課程要求繳交 Thesis、Poster、Website，網站盡可能用到 HTML、CSS、JavaScript、PHP、MySQL、Ajax 與資料視覺化，需有互動式頁面和至少 2 個功能，自行架設 Server（課程使用 Apache + PHP + MySQL），並提供系統架構圖。**2027/01/01 截止並找老師 demo，2027/01/08 聯合展覽。**
 
-這份清單與[線上待辦清單](https://claude.ai/artifact/HBh3YLmMMTrnp8R1vm3fB7)同步（線上版需登入 claude.ai 才看得到資料）。完成一項就在 PR 中把 `[ ]` 改成 `[x]`。進行中的項目標註「進行中」。
+個人勾選可用[線上待辦清單](https://claude.ai/artifact/PrrcZ8PZeiXuRaD1v4FBLF)，勾選只存在各自的瀏覽器，不會同步給組員，全組進度以這份清單為準。完成一項就在 PR 中把 `[ ]` 改成 `[x]`。進行中的項目標註「進行中」。
 
 ### Thesis
 
