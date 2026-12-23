@@ -56,7 +56,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 - [ ] 用 Ajax 串接前端與後端
 - [ ] 情緒統計的資料視覺化圖表
 - [ ] 確認有互動式頁面且至少 2 個功能（進行中）
-- [ ] 錄製 Final Project Video（作業 5）
+- [ ] 錄製 Final Project Video（作業 5，腳本初稿見 [專題影片腳本與分鏡](docs/video-script.md)）
 - [ ] 2027/01/01 前完成並找老師 demo
 - [x] 前端部署到 Cloudflare（final.chuen666666.com）
 - [ ] 推論服務與排程部署
@@ -121,5 +121,6 @@ PR 合併後，確認分支最新改動已納入、沒有其他開啟中的 PR �
 - [日記介面與後續前端工作](docs/web-design.md)
 - [前後端 API 草案](docs/api.md)
 - [部署規劃](docs/deployment.md)
+- [專題影片腳本與分鏡](docs/video-script.md)
 - [開發與協作規範](AGENTS.md)
 - [MIT 授權](LICENSE)
