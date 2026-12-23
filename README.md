@@ -38,12 +38,16 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 
 ### Thesis
 
+章節架構草案見 [小論文架構](docs/thesis-outline.md)，列出各節重點、圖表清單與參考文獻。尚無結果的部分標示【待補】。
+
 - [ ] 決定 Thesis 格式與章節（動機、方法、系統、結果）
 - [ ] 撰寫研究動機與相關研究
 - [ ] 撰寫語料蒐集、模型方法與評估結果
 - [ ] 撰寫系統設計與實作（附系統架構圖）
 
 ### Poster
+
+海報設計稿見 [Canva 海報](https://www.canva.com/design/DAHejSQjGMo/aZI8N3XdmLLiv9K0fMqp-g/edit)（僅供檢視）。
 
 - [ ] 設計 Poster 版面
 - [ ] 準備 Poster 圖表（情緒分布、模型評估、架構圖）
@@ -120,6 +124,7 @@ PR 合併後，確認分支最新改動已納入、沒有其他開啟中的 PR �
 - [模型訓練、評估與推論](docs/model.md)
 - [日記介面與後續前端工作](docs/web-design.md)
 - [前後端 API 草案](docs/api.md)
+- [小論文架構](docs/thesis-outline.md)
 - [部署規劃](docs/deployment.md)
 - [專題影片腳本與分鏡](docs/video-script.md)
 - [開發與協作規範](AGENTS.md)
