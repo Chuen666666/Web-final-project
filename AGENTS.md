@@ -25,6 +25,19 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Frontend sign-in uses Firebase Authentication with the Google provider in `diary-chuen666666`. The public Web SDK settings are in `frontend/firebase-config.js`. Follow the deployment guide for authorized domains and test both sign-out and account changes when editing authentication.
 - The browser-only workspace starts empty for each Google account. Seed synthetic diaries only in the separate `?mode=demo` workspace. Direct demo links must work without initializing Firebase, and diary links and filters must preserve the current mode. Keep the two stores isolated when switching modes.
 
+## Analyzer tests
+
+- Run `python -m pytest -q tests` from the repository root. pytest collects both unittest documentation checks and the analyzer functions. Keep NumPy in `requirements.txt`. CI installs `requirements-dev.txt` for pytest and Ruff. Keep inference and batch analysis dependencies in `requirements-ml.txt`. Both lists include the base requirements. Check the uv dry run before changing a CUDA environment.
+- Keep the default suite independent of Torch, Transformers, model downloads, CUDA and private data. Import VADModel only for type checking in the analyzer and inside the opt-in test fixture. The offline tokenizer counts characters and cannot verify real token boundaries or model quality.
+- After changing tokenization or inference, also run the same analyzer tests with `RUN_VAD_MODEL=1` in a model-equipped environment. See [local test commands](README.md#單篇日記分析與測試). Report the two runs separately.
+
+## Local analysis and experiments
+
+- See [model notes](docs/model.md#批次實驗) for the fixed A, B and D paths. Check output collisions before running B. Statistics and research plots currently target A only. Keep predictions and figures in the private repository.
+- Treat paragraph IDs as sentence indices. Keep sentence distributions distinct from diary-level API counts. Update the classifier and its boundary tests together. The single-diary plot imports the classification thresholds.
+- Keep plotting imports out of the default test path. Matplotlib and Seaborn belong in `requirements-ml.txt`. Keep demos in `examples/`, environment diagnostics in `scripts/`, and benchmarks in `evaluation/`. Run examples as modules from the root. Use synthetic diaries for model demos and never log a private analyzer response. The dataset demo reports aggregate information from the authorized private corpus.
+- Check untracked imports and requirements files before committing. A staged analyzer without its calibration, classification or statistics modules will fail in a clean checkout.
+
 ## Documentation
 
 - Update the root `README.md` and `AGENTS.md` with every repository change. Record the change and its impact in the README. Use `AGENTS.md` for the project context, decisions, or instructions agents will need when continuing the work.

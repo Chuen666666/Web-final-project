@@ -2,6 +2,38 @@
 
 目標是依日記文字辨識其中表達的情緒。情緒標籤供個人回顧及就診討論。對使用者健康狀況的評估與醫療處置，由醫師依專業判斷決定。
 
+## 本機推論現況
+
+[分析器](../inference/analyzer.py) 使用 [VADModel](../inference/model.py) 載入 `Pectics/vad-macbert`。從專案根目錄依 [README](../README.md#單篇日記分析與測試) 安裝與測試。
+
+1. 整理換行後按標點切句。欄位 `paragraph_id` 和 `paragraph_count` 實際代表句序和句數，換行不構成獨立段落。
+2. 每個片段最多 256 個 token（含特殊符號）。[聚合器](../inference/aggregation.py) 依有效 token 數加權求出句子 VAD，再對各句等權平均。短句與長句在全文層各占一票。
+3. 對全文和每句分別套用[校準公式](../inference/calibration.py)。愉悅度為 `(V - 3.0911) × 1.5865`，喚醒度為 `(A - 3.2706) × 1.8126`，各限制在 ±2。支配度保留原始分數，不參與分類。
+4. [分類器](../inference/mood_meter.py) 將距原點不超過 0.25 的座標判為中性，其餘依兩軸門檻分到 16 格。校準常數與門檻的實驗依據仍待補記。分類測試可驗證邊界行為，模型準確度另需獨立標註資料。
+
+| 回傳欄位 | 解讀 |
+| --- | --- |
+| `aggregation.article` | 全文原始 VAD、校準座標和情緒，直接從全文平均分數分類 |
+| `aggregation.paragraphs` | 各句分數、座標和情緒 |
+| `distribution` | 同一篇中各情緒的句數與占比，分母是句數 |
+| `trajectory` | 依句序排列的座標、情緒與格位，中性格位為空 |
+
+分析器還會回傳原文、正規化文字及片段。私人日記的完整回傳值不可寫入公開紀錄。繪圖由 [visualization/mood_meter.py](../visualization/mood_meter.py) 負責，沿用分類器的門檻。
+
+## 批次實驗
+
+下表列出程式入口。執行前先確認私有資料庫的 `processed/<版本>/diaries.jsonl`、授權、版本與筆數。輸出位置相對於私有資料庫的 `scratch/`，每個實驗寫入 `predictions.jsonl`。
+
+| 實驗 | 執行指令 | 方法 | 輸出目錄 |
+| --- | --- | --- | --- |
+| A | `python -m inference.batch_analyzer` | v001 原文整則批次推論 | `vad_v001/experiment_a/` |
+| B | `python -m inference.batch_hierarchical` | v001 逐篇呼叫分析器，在篇內分批後聚合 | `vad_v001/experiment_b/` |
+| D | `python -m inference.experiment_d` | v002 沿用 A 的整則推論函式 | `vad_v002/experiment_d/` |
+
+- A、D 遇到任一超長輸入會中止整批。B 可切割長句，輸出保留句數、片段數和全文 VAD。比較 A 與 B 時須按 `source_id` 和 `source_item_id` 配對，並考量換行正規化差異。分數差異只能說明策略敏感度。
+- 三個入口都拒絕覆寫既有預測。B 在完成推論後才開檔，請先確認輸出不存在。載入器會跳過空行，尚未自動核對 manifest、唯一鍵及完整欄位。請另記資料 commit、模型 revision、執行參數與成功筆數。
+- `python -m evaluation.statistics` 讀取 A 的預測，匯出整體摘要、各標籤平均值、標準差、中位數與相關矩陣。`python -m evaluation.visualization` 同樣只讀取 A，在 `figures/` 產生直方圖、散點圖與群中心圖。重跑可能覆寫同名 CSV 和 PNG。現有腳本尚未產生 A/B 配對報告。
+
 ## 訓練計畫
 
 1. 確認目標語言、授權語料與資料涵蓋範圍。
@@ -13,7 +45,7 @@
 ## 訓練與推論的交接
 
 - 訓練組交付模型、分詞或前處理設定、資料版本、模型版本與標籤集版本，以及可重現的評估摘要。
-- 推論器接受一則日記文字，回傳主要情緒 `emotion_id`、`model_version`、`taxonomy_version` 和結果狀態。信心分數是否提供及如何設定未判定門檻，由評估結果決定。
+- 規劃中的後端推論介面接受一則日記文字，回傳主要情緒 `emotion_id`、`model_version`、`taxonomy_version` 和結果狀態。信心分數是否提供及如何設定未判定門檻，由評估結果決定。
 - 第一版統計提議以每篇日記的一個主要情緒計入。若採用多標籤模型，保留逐篇標籤，並在接入圖表前定義主要情緒的選擇方式或改用明確的多標籤統計口徑。
 
 既有試閱使用人工示範標記。下一個模型驗收點為完成目標日記資料的測試集評估，並可供後端以固定格式呼叫。
