@@ -1,0 +1,28 @@
+import json
+
+from inference.analyzer import DiaryAnalyzer
+from inference.model import VADModel
+from visualization.mood_meter import plot_mood_meter
+
+
+def main():
+    model = VADModel()
+    analyzer = DiaryAnalyzer(model)
+
+    text = (
+        '今天早上考試考得很差，心情非常低落。\n\n'
+        '中午朋友請我吃飯，陪我聊了很多事情，'
+        '讓我的心情逐漸好轉。\n\n'
+        '晚上收到錄取通知，我真的非常開心！'
+        '感覺之前的努力終於有了回報。'
+    )
+
+    result = analyzer.analyze(text, article_id='diary_001')
+
+    print(json.dumps(result, ensure_ascii=False, indent=4))
+
+    plot_mood_meter(result)
+
+
+if __name__ == '__main__':
+    main()

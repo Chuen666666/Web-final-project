@@ -1,0 +1,13 @@
+-r requirements.txt
+
+# Model inference (select the PyTorch build for your hardware)
+torch==2.16.0
+transformers==5.27.1
+
+# Batch analysis
+pandas==3.1.2
+tqdm==4.70.2
+
+# Visualization
+matplotlib==3.11.2
+seaborn==0.13.2
