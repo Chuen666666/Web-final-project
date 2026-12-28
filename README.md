@@ -30,7 +30,9 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 未登入時，首頁直接開啟訪客日記與範例。點選導覽列右側的帳號圖示即可使用 Google 登入。登入後由同一個位置查看帳號資訊或登出並返回訪客模式。
 
-Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。使用 Google 帳號登入後從空白日記開始。也可開啟[免登入示範模式](https://final.chuen666666.com/?mode=demo)，以預載的合成日記試用相同操作。兩個模式各自在頁面記憶體中保存內容，重新整理後會重設。語料爬蟲（`crawler/`）已可從設定好授權依據的來源蒐集日記，輸出研究語料欄位，原始輸出預設依來源與批次寫到資料 repo 的 `raw/<來源>/<批次>.jsonl`，用法見 [crawler/README.md](crawler/README.md)；第一個來源是 MIT 授權的中文情緒對話資料集，設定見 [crawler/sources.json](crawler/sources.json)；仍在尋找授權允許的日記來源。爬蟲已用公開練習網站與 RSS 測試，測試輸出不納入訓練語料。MacBERT 已接到本機登入試閱，正式推論部署與私人儲存待接入。
+正式站登入後會把私人日記和分析結果保存到帳號。點「開始模型分析」後，瀏覽器會下載 MacBERT 的 ONNX 版本，並在裝置內產生情緒標籤。訪客模式使用合成日記與情緒詞規則。資料流、首次下載量與部署方式見[部署說明](docs/deployment.md)。
+
+Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。使用 Google 帳號登入後從空白日記開始。也可開啟[免登入示範模式](https://final.chuen666666.com/?mode=demo)，以預載的合成日記試用相同操作。訪客異動存放在頁面記憶體中，重新整理後會重設。語料爬蟲（`crawler/`）已可從設定好授權依據的來源蒐集日記，輸出研究語料欄位，原始輸出預設依來源與批次寫到資料 repo 的 `raw/<來源>/<批次>.jsonl`，用法見 [crawler/README.md](crawler/README.md)；第一個來源是 MIT 授權的中文情緒對話資料集，設定見 [crawler/sources.json](crawler/sources.json)；仍在尋找授權允許的日記來源。爬蟲已用公開練習網站與 RSS 測試，測試輸出不納入訓練語料。正式站使用瀏覽器 MacBERT 與 D1，Python 推論版仍可在本機測試。
 
 ## 期末專案待辦
 
