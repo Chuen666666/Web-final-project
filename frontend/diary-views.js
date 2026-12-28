@@ -87,8 +87,8 @@ export function renderStats(summary, values, error, link) {
     </section>`;
 }
 
-export function renderEntry(entry, edit, link, useModel) {
-  if (!entry) return `${heading("找不到這篇日記", "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
+export function renderEntry(entry, edit, link, useModel, persistent = false, browserModel = false) {
+  if (!entry) return `${heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
   const group = groupOf(entry);
   const canAnalyze = group === "not_requested" || group === "failed";
   const message = {
@@ -97,7 +97,8 @@ export function renderEntry(entry, edit, link, useModel) {
     failed: "分析暫時失敗，可以重試。",
     unclassified: "這篇日記目前沒有可採用的情緒標籤。",
   }[group] ?? (useModel ? "這是目前日記版本的模型結果。" : "此標籤為目前日記版本的示範結果。");
-  const caption = useModel ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
+  const caption = browserModel ? "在這台裝置執行 MacBERT。首次分析需下載約 120 MB 的模型和執行檔。"
+    : useModel ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
     : "試閱以簡單的情緒詞規則示範分析流程，情緒標籤可供回顧與就診討論。";
   const analyzeLabel = group === "failed" ? "重試分析" : (useModel ? "開始模型分析" : "開始示範分析");
 
@@ -107,7 +108,7 @@ export function renderEntry(entry, edit, link, useModel) {
       <div class="detail-grid">
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>
           <p class="entry-body">${e(entry.body)}</p>
-          <details class="delete"><summary>刪除日記</summary><p>刪除後，這篇日記和分析會從本次試閱移除。</p>
+          <details class="delete"><summary>刪除日記</summary><p>${persistent ? "這篇日記和情緒結果將從帳號移除。" : "刪除後，這篇日記和分析會從本次試閱移除。"}</p>
             <button class="secondary" data-action="delete" data-version="${entry.version}">確認刪除</button></details>
         </article>
         <section class="panel detail-analysis" aria-labelledby="analysis-title">

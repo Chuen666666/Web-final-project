@@ -60,7 +60,10 @@ class AnalysisHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if urlsplit(self.path).path == '/inference-config.js':
-            content = b'export const modelAnalysisEnabled = true;\n'
+            content = (
+                b'export const modelAnalysisEnabled = true; export const browserAnalysisEnabled = false; '
+                b'export const persistentDiaryEnabled = false;\n'
+            )
             self.send_content(HTTPStatus.OK, content, 'text/javascript; charset=utf-8')
         else:
             super().do_GET()

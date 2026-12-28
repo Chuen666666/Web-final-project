@@ -1,7 +1,9 @@
 import { createDiaryApi, isModelEmotion, readFilters, summarizeDiaries } from "./diary.js";
 import { renderEntry, renderHome, renderStats } from "./diary-views.js";
 import { createGoogleAuth, googleProfile, loginMessage } from "./google-auth.js";
-import { modelAnalysisEnabled } from "./inference-config.js";
+import { browserAnalysisEnabled, modelAnalysisEnabled, persistentDiaryEnabled } from "./inference-config.js";
+import { analyzeInBrowser } from "./browser-analysis.js";
+import { createPersistentDiaryApi } from "./persistent-diary.js";
 import { escapeHtml, route } from "./view-utils.js";
 
 const main = document.querySelector("main");
@@ -23,9 +25,14 @@ const isDemo = (params = currentParams()) => params.get("mode") === "demo";
 const isGuest = (params) => !accountApi || isDemo(params);
 const workspaceRoute = (params, demo = isGuest()) => route({ mode: demo ? "demo" : "", ...params });
 
-async function analyzeWithModel(user, body) {
+async function accountToken(user) {
   const token = await user.getIdToken();
   if (user.uid !== currentUser?.uid) throw new Error("The account changed");
+  return token;
+}
+
+async function analyzeWithModel(user, body) {
+  const token = await accountToken(user);
   const response = await fetch("/api/v1/analysis", {
     method: "POST",
     headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
@@ -79,6 +86,8 @@ async function render({ focus = false } = {}) {
     main.setAttribute("aria-busy", "true");
   }
   visibleApi = api;
+  const persistent = persistentDiaryEnabled && !demo;
+  document.querySelector("#diary-notice").hidden = persistent;
   document.querySelector("#diary-notice strong").textContent = demo ? "訪客模式" : "前端試閱";
   document.querySelector(".brand").href = workspaceRoute({}, demo);
 
@@ -98,7 +107,8 @@ async function render({ focus = false } = {}) {
   let html;
   try {
     if (view === "entry" || view === "edit") {
-      html = renderEntry(await api.get(params.get("id")), view === "edit", link, useModel);
+      const entry = await api.get(params.get("id"));
+      html = renderEntry(entry, view === "edit", link, useModel, persistent, browserAnalysisEnabled && !demo);
     } else {
       let filters;
       let error;
@@ -145,8 +155,11 @@ function updateUser(user) {
   if (previous?.uid === user?.uid) return;
   setAccountPanel(false);
   accountError.hidden = true;
-  const analyzeText = modelAnalysisEnabled ? (body) => analyzeWithModel(user, body) : undefined;
-  accountApi = user ? createDiaryApi({ analyzeText }) : undefined;
+  const analyzeText = browserAnalysisEnabled ? analyzeInBrowser
+    : modelAnalysisEnabled ? (body) => analyzeWithModel(user, body) : undefined;
+  accountApi = user && (persistentDiaryEnabled
+    ? createPersistentDiaryApi(() => accountToken(user), analyzeInBrowser)
+    : createDiaryApi({ analyzeText }));
   if (isDemo()) {
     document.querySelector("#mode-link").hidden = !user;
     return;
@@ -238,8 +251,12 @@ document.addEventListener("click", async (event) => {
       if (api === visibleApi && location.search === startingLocation) await go(workspaceRoute(), "已刪除日記。");
     } else if (action === "analyze") {
       const done = api.analyze(entryId, Number(version));
-      await render();
-      await done;
+      try {
+        await Promise.all([render(), done]);
+      } catch (error) {
+        if (api === visibleApi && location.search === startingLocation) await render();
+        throw error;
+      }
       if (api === visibleApi && location.search === startingLocation) await render();
     }
   } catch (error) {

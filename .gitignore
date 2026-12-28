@@ -28,3 +28,7 @@ Thumbs.db
 
 # Collected research corpora (keep datasets outside Git)
 /data/
+.wrangler/
+.dev.vars
+.dev.vars.*
+wrangler.local.json
