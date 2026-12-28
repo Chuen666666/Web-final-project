@@ -4,7 +4,7 @@
 
 ## 本機推論現況
 
-[分析器](../inference/analyzer.py) 使用 [VADModel](../inference/model.py) 載入 `Pectics/vad-macbert`。從專案根目錄依 [README](../README.md#單篇日記分析與測試) 安裝與測試。
+[分析器](../inference/analyzer.py) 使用 [VADModel](../inference/model.py) 載入公開的 `Pectics/vad-macbert`。模型卡記錄以字幕語料擬合三個 VAD 分數，本 repo 未附以專案日記語料另行訓練的 checkpoint 或獨立標註的日記測試集結果。真實權重測試可驗證推論流程，日記分類的準確度仍需另行評估。[公開模型卡](https://huggingface.co/Pectics/vad-macbert)
 
 1. 整理換行後按標點切句。欄位 `paragraph_id` 和 `paragraph_count` 實際代表句序和句數，換行不構成獨立段落。
 2. 每個片段最多 256 個 token（含特殊符號）。[聚合器](../inference/aggregation.py) 依有效 token 數加權求出句子 VAD，再對各句等權平均。短句與長句在全文層各占一票。
@@ -48,4 +48,4 @@
 - 規劃中的後端推論介面接受一則日記文字，回傳主要情緒 `emotion_id`、`model_version`、`taxonomy_version` 和結果狀態。信心分數是否提供及如何設定未判定門檻，由評估結果決定。
 - 第一版統計提議以每篇日記的一個主要情緒計入。若採用多標籤模型，保留逐篇標籤，並在接入圖表前定義主要情緒的選擇方式或改用明確的多標籤統計口徑。
 
-既有試閱使用人工示範標記。下一個模型驗收點為完成目標日記資料的測試集評估，並可供後端以固定格式呼叫。
+本機登入試閱已接上固定版本的 VAD 權重，沿用分類器的 16 格與中性標籤。靜態試閱和免登入示範模式使用獨立的規則標籤，兩套統計各自計算。下一個驗收點是以獨立標註的目標日記評估分類結果，並選定正式推論環境。[本機模型試閱](../README.md#在本機從前端跑模型)

@@ -7,6 +7,7 @@ export const emotions = [
 ];
 export const statuses = { not_requested: "待分析", pending: "分析中", failed: "分析失敗", unclassified: "未判定" };
 export const emotionById = (id) => emotions.find((item) => item.id === id);
+export const isModelEmotion = (id) => typeof id === "string" && /^vad-[0-3]-[0-3]$/.test(id);
 
 const taipeiCalendar = new Intl.DateTimeFormat("en", {
   timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
@@ -26,7 +27,13 @@ export function groupOf(entry) {
   const analysis = entry.analysis;
   if (analysis?.diary_version !== entry.version) return "not_requested";
   if (analysis.status !== "succeeded") return analysis.status;
-  return emotionById(analysis.emotion_id)?.id ?? "unclassified";
+  const { emotion_id: id, emotion_name: name } = analysis;
+  return emotionById(id) || (isModelEmotion(id) && name) ? id : "unclassified";
+}
+
+export function emotionLabel(entry) {
+  const id = groupOf(entry);
+  return statuses[id] ?? entry.analysis.emotion_name ?? emotionById(id)?.name;
 }
 
 export function readFilters(values) {
@@ -35,7 +42,7 @@ export function readFilters(values) {
   if ((from && !validDate(from)) || (to && !validDate(to))) throw new Error("請輸入有效的日期。");
   if (from && to && from > to) throw new Error("起始日期須早於或等於結束日期。");
   const emotion = values.get("emotion") ?? "";
-  return { from, to, emotion: emotionById(emotion) || Object.hasOwn(statuses, emotion) ? emotion : "" };
+  return { from, to, emotion: emotionById(emotion) || isModelEmotion(emotion) || Object.hasOwn(statuses, emotion) ? emotion : "" };
 }
 
 export function filterDiaries(entries, { from = "", to = "", emotion = "" } = {}) {
@@ -47,11 +54,13 @@ export function filterDiaries(entries, { from = "", to = "", emotion = "" } = {}
 export function summarizeDiaries(entries, range) {
   const selected = filterDiaries(entries, range);
   const counts = new Map();
+  const labels = new Map(emotions.map(({ id, name }) => [id, name]));
   for (const entry of selected) {
     const group = groupOf(entry);
     counts.set(group, (counts.get(group) ?? 0) + 1);
+    if (isModelEmotion(group)) labels.set(group, emotionLabel(entry));
   }
-  const distribution = emotions.map(({ id, name }) => ({ id, name, count: counts.get(id) ?? 0 }))
+  const distribution = [...labels].map(([id, name]) => ({ id, name, count: counts.get(id) ?? 0 }))
     .filter(({ count }) => count).sort((a, b) => b.count - a.count);
   const analyzed_count = distribution.reduce((total, { count }) => total + count, 0);
   for (const item of distribution) item.ratio = item.count / analyzed_count;
@@ -59,8 +68,12 @@ export function summarizeDiaries(entries, range) {
   return { total_diaries: selected.length, analyzed_count, distribution, statuses: stateCounts };
 }
 
-function analysisFor(version, status, emotion_id = null) {
-  return { diary_version: version, status, emotion_id, model_version: "demo-rules-1", taxonomy_version: "demo-1" };
+function analysisFor(version, status, result) {
+  return { emotion_id: null, ...result, diary_version: version, status };
+}
+
+function demoAnalysis(emotion_id) {
+  return { emotion_id, model_version: "demo-rules-1", taxonomy_version: "demo-1" };
 }
 
 function validate({ entry_date, title = "", body }) {
@@ -83,7 +96,8 @@ function sampleDiaries(day) {
     date.setUTCDate(date.getUTCDate() - days);
     const entry_date = date.toISOString().slice(0, 10);
     return { id: "sample-" + index, title, body, entry_date, version: 1, sample: true,
-      created_at: entry_date + "T12:00:00.000Z", analysis: analysisFor(1, emotion ? "succeeded" : "not_requested", emotion) };
+      created_at: entry_date + "T12:00:00.000Z",
+      analysis: emotion ? analysisFor(1, "succeeded", demoAnalysis(emotion)) : analysisFor(1, "not_requested") };
   });
 }
 
@@ -91,6 +105,11 @@ export function createDiaryApi({
   includeSamples = false,
   now = () => new Date(), makeId = () => crypto.randomUUID(),
   wait = () => new Promise((resolve) => setTimeout(resolve, 600)),
+  analyzeText = async (body) => {
+    await wait();
+    const hits = emotions.filter(({ terms }) => terms.some((term) => body.includes(term)));
+    return demoAnalysis(hits.length === 1 ? hits[0].id : null);
+  },
 } = {}) {
   const samples = includeSamples ? sampleDiaries(today(now())) : [];
   const entries = new Map(samples.map((entry) => [entry.id, entry]));
@@ -126,9 +145,7 @@ export function createDiaryApi({
       entry.analysis = analysisFor(version, "pending");
       let result;
       try {
-        await wait();
-        const hits = emotions.filter(({ terms }) => terms.some((term) => entry.body.includes(term)));
-        result = analysisFor(version, "succeeded", hits.length === 1 ? hits[0].id : null);
+        result = analysisFor(version, "succeeded", await analyzeText(entry.body));
       } catch {
         result = analysisFor(version, "failed");
       }

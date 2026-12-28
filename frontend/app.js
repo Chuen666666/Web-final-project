@@ -1,6 +1,7 @@
-import { createDiaryApi, readFilters, summarizeDiaries } from "./diary.js";
+import { createDiaryApi, isModelEmotion, readFilters, summarizeDiaries } from "./diary.js";
 import { renderEntry, renderHome, renderStats } from "./diary-views.js";
 import { createGoogleAuth, loginMessage } from "./google-auth.js";
+import { modelAnalysisEnabled } from "./inference-config.js";
 import { escapeHtml, route } from "./view-utils.js";
 
 const main = document.querySelector("main");
@@ -20,6 +21,25 @@ const currentParams = () => new URLSearchParams(location.search);
 const isDemo = (params = currentParams()) => params.get("mode") === "demo";
 const workspaceRoute = (params, demo = isDemo()) => route({ mode: demo ? "demo" : "", ...params });
 
+async function analyzeWithModel(user, body) {
+  const token = await user.getIdToken();
+  if (user.uid !== currentUser?.uid) throw new Error("The account changed");
+  const response = await fetch("/api/v1/analysis", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ body }),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Model analysis failed");
+  const { emotion_id, emotion_name, model_version, taxonomy_version } = await response.json();
+  const validEmotion = emotion_id === null || (
+    (emotion_id === "neutral" || isModelEmotion(emotion_id)) && typeof emotion_name === "string" && emotion_name.trim()
+  );
+  if (!validEmotion || typeof model_version !== "string" || !model_version
+    || typeof taxonomy_version !== "string" || !taxonomy_version) throw new Error("Invalid model response");
+  return { emotion_id, emotion_name, model_version, taxonomy_version };
+}
+
 function signInPage() {
   return `<section class="panel sign-in" aria-labelledby="sign-in-title">
     <h1 id="sign-in-title">登入日記與情緒</h1>
@@ -38,6 +58,7 @@ async function render({ focus = false } = {}) {
   const id = ++renderId;
   const params = currentParams();
   const demo = isDemo(params);
+  const useModel = modelAnalysisEnabled && !demo;
   if (!demo && authState === "idle") startAuth();
   const api = demo ? (demoApi ??= createDiaryApi({ includeSamples: true })) : accountApi;
   const link = (page) => escapeHtml(workspaceRoute(page, demo));
@@ -76,7 +97,7 @@ async function render({ focus = false } = {}) {
   let html;
   try {
     if (view === "entry" || view === "edit") {
-      html = renderEntry(await api.get(params.get("id")), view === "edit", link);
+      html = renderEntry(await api.get(params.get("id")), view === "edit", link, useModel);
     } else {
       let filters;
       let error;
@@ -86,7 +107,7 @@ async function render({ focus = false } = {}) {
         html = renderStats(summary, params, error, link);
       } else {
         const [entries, summary] = await Promise.all([error ? [] : api.list(filters), api.summary()]);
-        html = renderHome(entries, summary, params, error, link, demo);
+        html = renderHome(entries, summary, params, error, link, { demo, useModel });
       }
     }
   } catch {
@@ -121,7 +142,10 @@ async function startAuth() {
     authClient = await createGoogleAuth();
     authClient.observe((user) => {
       const previousUser = currentUser;
-      if (previousUser?.uid !== user?.uid) accountApi = user ? createDiaryApi() : undefined;
+      if (previousUser?.uid !== user?.uid) {
+        const analyzeText = modelAnalysisEnabled ? (body) => analyzeWithModel(user, body) : undefined;
+        accountApi = user ? createDiaryApi({ analyzeText }) : undefined;
+      }
       currentUser = user;
       authState = "ready";
       authError = "";

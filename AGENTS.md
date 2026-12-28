@@ -24,6 +24,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Keep secrets in environment variables and large datasets or model binaries outside Git. Use `.env.example` for shared configuration examples.
 - Frontend sign-in uses Firebase Authentication with the Google provider in `diary-chuen666666`. The public Web SDK settings are in `frontend/firebase-config.js`. Follow the deployment guide for authorized domains and test both sign-out and account changes when editing authentication.
 - The browser-only workspace starts empty for each Google account. Seed synthetic diaries only in the separate `?mode=demo` workspace. Direct demo links must work without initializing Firebase, and diary links and filters must preserve the current mode. Keep the two stores isolated when switching modes.
+- Run `python -m backend.analysis_server` for the loopback-only model preview. It serves the frontend and `POST /api/v1/analysis` from the same origin. Require a verified Firebase ID token, keep text out of responses and request logs, and return only the diary-level Mood Meter label and versions. Keep rules for the static preview and guest demo. In model mode, surface API failures for retry and keep older results from overwriting an edited diary.
 
 ## Analyzer tests
 

@@ -22,6 +22,24 @@ test("a new account starts empty and samples belong to a separate demo", async (
   assert.deepEqual(await newApi().list(), []);
 });
 
+test("model labels reach filters and statistics without falling back to demo rules", async () => {
+  let calls = 0;
+  const model = { emotion_id: "vad-0-1", emotion_name: "焦慮", model_version: "test", taxonomy_version: "mood-meter-1" };
+  const api = createDiaryApi({ now, makeId: () => "model-diary", analyzeText: async (text) => {
+    assert.equal(text, payload.body);
+    if (++calls === 1) throw new Error("offline");
+    return model;
+  } });
+  const { id, version } = await api.create(payload);
+  await api.analyze(id, version);
+  assert.equal(groupOf(await api.get(id)), "failed");
+  await api.analyze(id, version);
+  const entry = await api.get(id);
+  assert.deepEqual(entry.analysis, { ...model, status: "succeeded", diary_version: version });
+  assert.equal((await api.list(readFilters(new URLSearchParams("emotion=vad-0-1")))).length, 1);
+  assert.deepEqual((await api.summary()).distribution, [{ id: "vad-0-1", name: "焦慮", count: 1, ratio: 1 }]);
+});
+
 test("statistics use eligible current results and count other statuses separately", () => {
   const entries = [
     { entry_date: "2026-12-10", version: 2, analysis: { diary_version: 2, status: "succeeded", emotion_id: "joy" } },
