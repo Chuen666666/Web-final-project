@@ -1,6 +1,6 @@
 import { createDiaryApi, isModelEmotion, readFilters, summarizeDiaries } from "./diary.js";
 import { renderEntry, renderHome, renderStats } from "./diary-views.js";
-import { createGoogleAuth, loginMessage } from "./google-auth.js";
+import { createGoogleAuth, googleProfile, loginMessage } from "./google-auth.js";
 import { modelAnalysisEnabled } from "./inference-config.js";
 import { escapeHtml, route } from "./view-utils.js";
 
@@ -8,18 +8,20 @@ const main = document.querySelector("main");
 const announcement = document.querySelector("#announcement");
 const navigation = document.querySelector("#diary-nav");
 const account = document.querySelector("#account");
-const notice = document.querySelector("#diary-notice");
+const accountTrigger = document.querySelector("#account-trigger");
+const accountPanel = document.querySelector("#account-panel");
+const accountPhoto = document.querySelector("#account-photo");
+const accountError = document.querySelector("#account-error");
 let accountApi;
 let demoApi;
 let visibleApi;
-let authClient;
+let authClientPromise;
 let currentUser;
-let authState = "idle";
-let authError = "";
 let renderId = 0;
 const currentParams = () => new URLSearchParams(location.search);
 const isDemo = (params = currentParams()) => params.get("mode") === "demo";
-const workspaceRoute = (params, demo = isDemo()) => route({ mode: demo ? "demo" : "", ...params });
+const isGuest = (params) => !accountApi || isDemo(params);
+const workspaceRoute = (params, demo = isGuest()) => route({ mode: demo ? "demo" : "", ...params });
 
 async function analyzeWithModel(user, body) {
   const token = await user.getIdToken();
@@ -40,59 +42,58 @@ async function analyzeWithModel(user, body) {
   return { emotion_id, emotion_name, model_version, taxonomy_version };
 }
 
-function signInPage() {
-  return `<section class="panel sign-in" aria-labelledby="sign-in-title">
-    <h1 id="sign-in-title">登入日記與情緒</h1>
-    <p>使用 Google 帳號開啟日記與情緒統計。</p>
-    ${authState === "loading" ? '<p role="status">正在確認登入狀態…</p>' : ""}
-    <div class="sign-in-actions">
-      ${authState === "ready" ? '<button class="secondary" type="button" data-action="sign-in">使用 Google 帳號登入</button>' : ""}
-      ${authState === "error" ? '<button class="secondary" type="button" data-action="retry-sign-in">重新載入登入服務</button>' : ""}
-      <a data-nav href="?mode=demo">免登入試用示範模式</a>
-    </div>
-    <p class="form-error" role="alert" ${authError ? "" : "hidden"}>${escapeHtml(authError)}</p>
-  </section>`;
+function setAccountPanel(open) {
+  accountPanel.hidden = !open;
+  if (currentUser) accountTrigger.setAttribute("aria-expanded", String(open));
+}
+
+function renderProfile() {
+  const profile = currentUser ? googleProfile(currentUser) : null;
+  document.querySelector("#account-name").textContent = profile?.name ?? "";
+  document.querySelector("#account-label").hidden = Boolean(profile);
+  accountTrigger.setAttribute("aria-label", profile ? `帳號選單：${profile.name}` : "使用 Google 帳號登入");
+  if (profile) {
+    accountTrigger.setAttribute("aria-controls", "account-panel");
+    accountTrigger.setAttribute("aria-expanded", String(!accountPanel.hidden));
+  } else {
+    accountTrigger.removeAttribute("aria-controls");
+    accountTrigger.removeAttribute("aria-expanded");
+  }
+  const photo = profile?.photo;
+  if (photo !== accountPhoto.getAttribute("src")) {
+    accountPhoto.hidden = true;
+    if (photo) accountPhoto.src = photo;
+    else accountPhoto.removeAttribute("src");
+  }
 }
 
 async function render({ focus = false } = {}) {
   const id = ++renderId;
   const params = currentParams();
-  const demo = isDemo(params);
+  const demo = isGuest(params);
   const useModel = modelAnalysisEnabled && !demo;
-  if (!demo && authState === "idle") startAuth();
   const api = demo ? (demoApi ??= createDiaryApi({ includeSamples: true })) : accountApi;
   const link = (page) => escapeHtml(workspaceRoute(page, demo));
-  if (api && api !== visibleApi) {
+  if (api !== visibleApi) {
     main.replaceChildren();
     main.setAttribute("aria-busy", "true");
   }
   visibleApi = api;
-  document.body.toggleAttribute("data-workspace", Boolean(api));
-  navigation.hidden = !api;
-  notice.hidden = !api;
-  account.hidden = demo || !api;
-  document.querySelector("#account-name").textContent = account.hidden ? "" : currentUser.displayName || "Google 帳號";
-  document.querySelector("#diary-notice strong").textContent = demo ? "示範模式" : "前端試閱";
+  document.querySelector("#diary-notice strong").textContent = demo ? "訪客模式" : "前端試閱";
   document.querySelector(".brand").href = workspaceRoute({}, demo);
 
-  if (!api) {
-    main.innerHTML = signInPage();
-    main.setAttribute("aria-busy", "false");
-    document.title = "登入｜日記與情緒";
-    if (focus) main.focus();
-    return;
-  }
   const view = params.get("view");
   navigation.querySelectorAll("[data-section]").forEach((item) => {
     const statistics = item.dataset.section === "stats";
     item.href = workspaceRoute(statistics ? { view: "stats" } : {}, demo);
-    if (!statistics) item.textContent = demo ? "示範日記" : "我的日記";
+    if (!statistics) item.textContent = demo ? "訪客日記" : "我的日記";
     if (item.dataset.section === (view === "stats" ? "stats" : "home")) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   });
   const modeLink = document.querySelector("#mode-link");
+  modeLink.hidden = !currentUser;
   modeLink.href = workspaceRoute({}, !demo);
-  modeLink.textContent = demo ? "離開示範模式" : "示範模式";
+  modeLink.textContent = demo ? "返回帳號日記" : "訪客模式";
 
   let html;
   try {
@@ -121,6 +122,8 @@ async function render({ focus = false } = {}) {
 }
 
 function go(url, message) {
+  setAccountPanel(false);
+  accountError.hidden = true;
   history.pushState(null, "", url);
   scrollTo(0, 0);
   if (message) announcement.textContent = message;
@@ -135,32 +138,71 @@ function showError(container, error) {
   }
 }
 
-async function startAuth() {
-  authState = "loading";
-  authError = "";
-  try {
-    authClient = await createGoogleAuth();
-    authClient.observe((user) => {
-      const previousUser = currentUser;
-      if (previousUser?.uid !== user?.uid) {
-        const analyzeText = modelAnalysisEnabled ? (body) => analyzeWithModel(user, body) : undefined;
-        accountApi = user ? createDiaryApi({ analyzeText }) : undefined;
-      }
-      currentUser = user;
-      authState = "ready";
-      authError = "";
-      if (isDemo()) return;
-      if (previousUser && previousUser.uid !== user?.uid) history.replaceState(null, "", "?");
-      render({ focus: Boolean(previousUser) });
-    });
-  } catch (error) {
-    authState = error.code === "auth/configuration-missing" ? "unconfigured" : "error";
-    authError = loginMessage(error);
-    if (!isDemo()) await render();
+function updateUser(user) {
+  const previous = currentUser;
+  currentUser = user;
+  renderProfile();
+  if (previous?.uid === user?.uid) return;
+  setAccountPanel(false);
+  accountError.hidden = true;
+  const analyzeText = modelAnalysisEnabled ? (body) => analyzeWithModel(user, body) : undefined;
+  accountApi = user ? createDiaryApi({ analyzeText }) : undefined;
+  if (isDemo()) {
+    document.querySelector("#mode-link").hidden = !user;
+    return;
   }
+  if (previous) history.replaceState(null, "", "?");
+  render();
 }
 
+function startAuth() {
+  authClientPromise ??= createGoogleAuth().then((client) => {
+    client.observe(updateUser);
+    return client;
+  }).catch((error) => {
+    authClientPromise = undefined;
+    throw error;
+  });
+  return authClientPromise;
+}
+
+function showAccountError(error) {
+  setAccountPanel(false);
+  accountError.textContent = loginMessage(error);
+  accountError.hidden = false;
+}
+
+accountPhoto.addEventListener("load", () => { accountPhoto.hidden = !accountPhoto.naturalWidth; });
+accountPhoto.addEventListener("error", () => { accountPhoto.hidden = true; });
+accountTrigger.addEventListener("click", async () => {
+  if (accountTrigger.getAttribute("aria-busy") === "true") return;
+  accountError.hidden = true;
+  if (currentUser) {
+    setAccountPanel(accountPanel.hidden);
+    return;
+  }
+  accountTrigger.setAttribute("aria-busy", "true");
+  try {
+    const client = await startAuth();
+    const { user } = await client.signIn();
+    updateUser(user);
+    if (isDemo()) await go("?");
+  } catch (error) {
+    showAccountError(error);
+  } finally {
+    accountTrigger.removeAttribute("aria-busy");
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !accountPanel.hidden) {
+    setAccountPanel(false);
+    accountTrigger.focus();
+  }
+});
+
 document.addEventListener("click", async (event) => {
+  if (!account.contains(event.target)) setAccountPanel(false);
   const anchor = event.target.closest("a[data-nav]");
   if (anchor && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
@@ -170,31 +212,19 @@ document.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   const { action, version } = button.dataset;
-  if (action === "sign-in" || action === "sign-out") {
+  if (action === "sign-out") {
     button.disabled = true;
-    const accountError = document.querySelector("#account-error");
     accountError.hidden = true;
     try {
-      if (action === "sign-in") await authClient.signIn();
-      else await authClient.signOut();
+      const client = await startAuth();
+      await client.signOut();
     } catch (error) {
-      const message = loginMessage(error);
-      if (action === "sign-in") {
-        authError = message;
-        if (!isDemo()) {
-          await render();
-          main.querySelector('[data-action="sign-in"]')?.focus();
-        }
-      } else {
-        accountError.textContent = message;
-        accountError.hidden = false;
-      }
-    } finally { button.disabled = false; }
+      showAccountError(error);
+    } finally {
+      button.disabled = false;
+      accountTrigger.focus();
+    }
     return;
-  }
-  if (action === "retry-sign-in") {
-    authState = "idle";
-    return render();
   }
   const api = visibleApi;
   if (!api) return;
@@ -248,5 +278,9 @@ main.addEventListener("submit", async (event) => {
   } finally { if (submitter) submitter.disabled = false; }
 });
 
-addEventListener("popstate", () => render({ focus: true }));
+addEventListener("popstate", () => {
+  setAccountPanel(false);
+  render({ focus: true });
+});
 render();
+if (!isDemo()) startAuth().catch(() => {});

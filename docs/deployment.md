@@ -22,6 +22,6 @@ npx wrangler deploy
 
 公開 Web SDK 設定放在 [`frontend/firebase-config.js`](../frontend/firebase-config.js)。Google OAuth client secret 及服務帳號金鑰由雲端管理。若要從獨立試閱網址測試真實登入，先在 Firebase 的 Authorized domains 授權該 hostname。
 
-變更登入設定後，從自訂網域開啟 Google 登入流程。登入後確認日記頁可開啟，登出後確認回到登入頁。
+變更登入設定後，從自訂網域確認首頁可直接以訪客使用，再點導覽列帳號圖示開啟 Google 登入。登入後檢查頭像與帳號日記，並從帳號選單登出，確認回到訪客工作區。
 
 整合方式參考 [Firebase 的 Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin)。

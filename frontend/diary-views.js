@@ -51,7 +51,7 @@ function filters(values, link, { stats = false, labels = emotions } = {}) {
 }
 
 export function renderHome(entries, summary, values, error, link, { demo, useModel }) {
-  return `${heading(demo ? "示範日記" : "我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
+  return `${heading(demo ? "訪客日記" : "我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
     <div class="home-grid">${journalForm(undefined, link)}
       <section class="panel snapshot" aria-labelledby="snapshot-title">
         <div class="panel-heading"><h2 id="snapshot-title">情緒概覽</h2><a data-nav href="${link({ view: "stats" })}">查看統計</a></div>

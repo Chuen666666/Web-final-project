@@ -14,6 +14,20 @@ export function loginMessage(error) {
   return errors[error?.code] ?? "暫時無法連接 Google 登入服務。請稍後再試。";
 }
 
+export function googleProfile(user) {
+  const profile = user.providerData?.find(({ providerId }) => providerId === "google.com") ?? user;
+  let photo = "";
+  try {
+    const url = new URL(profile.photoURL);
+    if (url.protocol === "https:" && url.hostname.endsWith(".googleusercontent.com") && !url.username && !url.password) {
+      photo = url.href;
+    }
+  } catch {
+    // The profile can have no photo.
+  }
+  return { name: profile.displayName || user.displayName || "Google 帳號", photo };
+}
+
 async function loadFirebase() {
   return Promise.all([
     import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
