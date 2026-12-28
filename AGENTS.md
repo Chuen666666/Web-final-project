@@ -27,6 +27,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 - Seed synthetic diaries only in the guest workspace. Keep explicit `?mode=demo` links usable without Firebase until the visitor starts sign-in. Preserve the workspace in diary links and filters. Start each Google account empty and keep visitor and account edits isolated when switching workspaces.
 - Run `python -m backend.analysis_server` for the loopback-only model preview. It serves the frontend and `POST /api/v1/analysis` from the same origin. Require a verified Firebase ID token, keep text out of responses and request logs, and return only the diary-level Mood Meter label and versions. Keep rules for the static preview and guest demo. In model mode, surface API failures for retry and keep older results from overwriting an edited diary.
 - The live Worker serves the signed-in diary API backed by D1 and the immutable browser-model artifacts. Enforce Firebase ownership in every diary query and bind browser analysis results to the current diary version. The model Web Worker loads assets without sending diary text, and its responses are client-side estimates. Keep the version, SHA-256, release assets, thresholds, and deployment notes in sync.
+- Keep a single `DIARIES` binding in `wrangler.jsonc`. Check the existing binding before using Wrangler commands that can add a database binding automatically.
 
 ## Analyzer tests
 
