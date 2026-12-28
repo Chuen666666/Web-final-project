@@ -3,14 +3,14 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 
 class VADModel:
-    def __init__(self, model_name='Pectics/vad-macbert', max_length=256):
+    def __init__(self, model_name='Pectics/vad-macbert', max_length=256, *, revision=None):
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
         self.max_length = max_length
 
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
 
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_name).to(self.device)
+        self.model = AutoModelForSequenceClassification.from_pretrained(model_name, revision=revision).to(self.device)
 
         self.model.eval()
 
