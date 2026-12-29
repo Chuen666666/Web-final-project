@@ -30,11 +30,11 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 瀏覽器分頁以墨綠色日記圖示識別網站。
 
-未登入時，首頁直接開啟訪客日記與範例。點選導覽列右側的帳號圖示即可使用 Google 登入。登入期間只顯示帳號日記與情緒統計，從帳號選單登出後會回到訪客日記。
+未登入時，首頁顯示[使用說明](https://final.chuen666666.com/?view=guide)，可查閱操作步驟、分析規格、統計方式與資料保存資訊。從說明頁或導覽列帳號圖示使用 Google 登入，即可開啟「我的日記」和「情緒統計」。登入後仍可從導覽列查看使用說明，登出後會回到使用說明。
 
-正式站登入後會把私人日記和分析結果保存到帳號。點「開始模型分析」後，瀏覽器會下載 MacBERT 的 ONNX 版本，並在裝置內產生情緒標籤。訪客模式使用合成日記與情緒詞規則。日記存放在 Wrangler 的 `DIARIES` 資料庫。資料流、首次下載量與部署方式見[部署說明](docs/deployment.md)。
+正式站登入後會把私人日記和分析結果保存到帳號。點「開始模型分析」後，瀏覽器會下載 MacBERT 的 ONNX 版本，並在裝置內產生情緒標籤。新帳號的日記列表從空白開始。日記存放在 Wrangler 的 `DIARIES` 資料庫。資料流、首次下載量與部署方式見[部署說明](docs/deployment.md)。
 
-Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。使用 Google 帳號登入後從空白日記開始。也可開啟[免登入示範模式](https://final.chuen666666.com/?mode=demo)，以預載的合成日記試用相同操作。訪客異動存放在頁面記憶體中，重新整理後會重設。語料爬蟲（`crawler/`）已可從設定好授權依據的來源蒐集日記，輸出研究語料欄位，原始輸出預設依來源與批次寫到資料 repo 的 `raw/<來源>/<批次>.jsonl`，用法見 [crawler/README.md](crawler/README.md)；第一個來源是 MIT 授權的中文情緒對話資料集，設定見 [crawler/sources.json](crawler/sources.json)；仍在尋找授權允許的日記來源。爬蟲已用公開練習網站與 RSS 測試，測試輸出不納入訓練語料。正式站使用瀏覽器 MacBERT 與 D1，Python 推論版仍可在本機測試。
+語料爬蟲（`crawler/`）已可從設定好授權依據的來源蒐集日記，輸出研究語料欄位，原始輸出預設依來源與批次寫到資料 repo 的 `raw/<來源>/<批次>.jsonl`，用法見 [crawler/README.md](crawler/README.md)；第一個來源是 MIT 授權的中文情緒對話資料集，設定見 [crawler/sources.json](crawler/sources.json)；仍在尋找授權允許的日記來源。爬蟲已用公開練習網站與 RSS 測試，測試輸出不納入訓練語料。正式站使用瀏覽器 MacBERT 與 D1，Python 推論版仍可在本機測試。
 
 ## 期末專案待辦
 
@@ -97,8 +97,8 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 
 **D 日記前端**
 
-- [x] Google 登入與免登入示範模式
-- [x] 寫日記、編輯、篩選與期間統計試閱
+- [x] Google 登入與公開使用說明
+- [x] 寫日記、編輯、篩選與期間統計
 - [ ] 把 `diary.js` 資料介面接到後端 API
 - [ ] 就診或諮詢分享頁（後續）
 
@@ -109,7 +109,7 @@ Web 試閱已提供寫日記、編輯、篩選、示範分析和期間統計。�
 
 ## 單篇日記分析與測試
 
-[DiaryAnalyzer](inference/analyzer.py) 已可在本機分析單篇日記。它會整理換行、按標點分句，將過長的句子切成每段最多 256 個 token（含特殊符號）。同一句內依有效 token 數加權，再將各句等權平均，輸出整篇與逐句的 VAD（愉悅度、喚醒度、支配度）。本機還會將愉悅度與喚醒度轉換為 4×4 Mood Meter 座標，提供中性判定、句子情緒分布及變化軌跡。網頁仍使用示範分析。
+[DiaryAnalyzer](inference/analyzer.py) 已可在本機分析單篇日記。它會整理換行、按標點分句，將過長的句子切成每段最多 256 個 token（含特殊符號）。同一句內依有效 token 數加權，再將各句等權平均，輸出整篇與逐句的 VAD（愉悅度、喚醒度、支配度）。本機還會將愉悅度與喚醒度轉換為 4×4 Mood Meter 座標，提供中性判定、句子情緒分布及變化軌跡。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT，提供單篇日記的主要情緒標籤。
 
 在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、逐字分詞和模擬分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。
 
@@ -173,7 +173,7 @@ python -m evaluation.benchmark
 python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 ```
 
-開啟 [本機 Web 試閱](http://127.0.0.1:8000/)或[本機免登入示範](http://127.0.0.1:8000/?mode=demo)。
+開啟[本機 Web 試閱](http://127.0.0.1:8000/)查看使用說明。要從本機前端執行情緒分析，請啟動下方的模型服務。
 
 ## 在本機從前端跑模型
 
@@ -184,7 +184,7 @@ python -m pip install -r requirements-ml.txt
 python -m backend.analysis_server
 ```
 
-開啟 [本機模型試閱](http://localhost:8000/)。Firebase 的 Authorized domains 須包含 `localhost` 才能在這個網址使用 Google 登入。登入後儲存一篇日記，再點「開始模型分析」。推論服務在本機執行，結果會用於這個分頁的日記篩選與情緒統計。示範模式及 Cloudflare 靜態站目前使用原本的情緒詞規則。模型來源、限制和 API 欄位見[模型說明](docs/model.md)及 [API 文件](docs/api.md)。
+開啟 [本機模型試閱](http://localhost:8000/)。Firebase 的 Authorized domains 須包含 `localhost` 才能在這個網址使用 Google 登入。登入後儲存一篇日記，再點「開始模型分析」。推論服務在本機執行，結果會用於這個分頁的日記篩選與情緒統計。本機日記暫存在分頁，重新整理後清除。模型來源、限制和 API 欄位見[模型說明](docs/model.md)及 [API 文件](docs/api.md)。
 
 ## 協作文件
 

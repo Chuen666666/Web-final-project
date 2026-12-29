@@ -241,6 +241,67 @@ main:focus {
   color: var(--muted);
   margin-top: 0.45rem;
 }
+.guide-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+.guide-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  gap: clamp(1rem, 4vw, 3rem);
+  border-top: 1px solid var(--line);
+  padding-top: 1.4rem;
+}
+#guide h2 {
+  font-size: 1.18rem;
+}
+.guide-steps {
+  margin: 0.8rem 0 0;
+  padding-left: 1.45rem;
+}
+.guide-steps li {
+  padding: 0 0 0.85rem 0.25rem;
+}
+.guide-steps li::marker {
+  color: var(--brand);
+  font-weight: 700;
+}
+.guide-steps p,
+.guide-specs dd,
+.guide-notes p {
+  color: var(--muted);
+}
+.guide-details {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(1rem, 3vw, 2.4rem);
+}
+.guide-specs {
+  margin: 0.6rem 0 0;
+}
+.guide-specs div {
+  display: grid;
+  grid-template-columns: 6.2em 1fr;
+  gap: 0.4rem;
+  padding-block: 0.45rem;
+}
+.guide-specs dt {
+  font-weight: 680;
+}
+.guide-specs dd {
+  margin: 0;
+}
+.guide-notes {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.4rem;
+}
+.guide-notes p {
+  margin-top: 0.5rem;
+  max-width: 45rem;
+}
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -395,26 +456,6 @@ button {
   min-width: 5.55rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-[data-emotion="joy"] {
-  --emotion: #87703b;
-  --emotion-bg: #f5ecd4;
-  --emotion-text: #654b1b;
-}
-[data-emotion="calm"] {
-  --emotion: #527f63;
-  --emotion-bg: #e6f0e4;
-  --emotion-text: #235239;
-}
-[data-emotion="concern"] {
-  --emotion: #8f6057;
-  --emotion-bg: #f5e8e3;
-  --emotion-text: #793e37;
-}
-[data-emotion="sadness"] {
-  --emotion: #706589;
-  --emotion-bg: #ede8f3;
-  --emotion-text: #554469;
 }
 [data-emotion="neutral"] {
   --emotion: #647b7d;
@@ -586,6 +627,14 @@ footer {
   }
 }
 @media (max-width: 50rem) {
+  .guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-details {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 1.25rem 0 0;
+  }
   .workspace {
     padding-top: 0.85rem;
   }

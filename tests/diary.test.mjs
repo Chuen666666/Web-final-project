@@ -3,26 +3,26 @@ import test from "node:test";
 import { createDiaryApi, groupOf, readFilters, summarizeDiaries } from "../frontend/diary.js";
 
 const now = () => new Date("2026-12-10T04:00:00Z");
-const newApi = (wait = async () => {}) => createDiaryApi({ now, makeId: () => "created", wait });
+const newApi = (analyzeText) => createDiaryApi({ now, makeId: () => "created", analyzeText });
 const payload = { entry_date: "2026-12-10", body: "今天很開心。" };
 
-test("a new account starts empty and samples belong to a separate demo", async () => {
+test("new diary stores start empty and changes stay in the original store", async () => {
   const account = newApi();
-  const demo = createDiaryApi({ includeSamples: true, now });
   assert.deepEqual(await account.list(), []);
   assert.equal((await account.summary()).total_diaries, 0);
-  assert.equal(await account.get("sample-0"), undefined);
-  const samples = await demo.list();
-  assert.ok(samples.length > 0 && samples.every((entry) => entry.sample));
-  assert.ok((await demo.summary()).analyzed_count > 0);
-  const { id } = await account.create(payload);
-  assert.equal(await demo.get(id), undefined);
-  await demo.remove(samples[0].id, samples[0].version);
+  await account.create(payload);
   assert.equal((await account.list()).length, 1);
   assert.deepEqual(await newApi().list(), []);
 });
 
-test("model labels reach filters and statistics without falling back to demo rules", async () => {
+test("analysis requires a configured model", async () => {
+  const api = newApi();
+  const { id, version } = await api.create(payload);
+  await assert.rejects(api.analyze(id, version), /尚未啟用模型分析/);
+  assert.equal(groupOf(await api.get(id)), "not_requested");
+});
+
+test("model labels reach filters and statistics", async () => {
   let calls = 0;
   const model = {
     emotion_id: "vad-0-1",
@@ -51,8 +51,16 @@ test("model labels reach filters and statistics without falling back to demo rul
 
 test("statistics use eligible current results and count other statuses separately", () => {
   const entries = [
-    { entry_date: "2026-12-10", version: 2, analysis: { diary_version: 2, status: "succeeded", emotion_id: "joy" } },
-    { entry_date: "2026-12-10", version: 2, analysis: { diary_version: 1, status: "succeeded", emotion_id: "joy" } },
+    {
+      entry_date: "2026-12-10",
+      version: 2,
+      analysis: { diary_version: 2, status: "succeeded", emotion_id: "neutral" },
+    },
+    {
+      entry_date: "2026-12-10",
+      version: 2,
+      analysis: { diary_version: 1, status: "succeeded", emotion_id: "vad-1-3" },
+    },
     { entry_date: "2026-12-10", version: 1, analysis: { diary_version: 1, status: "succeeded", emotion_id: null } },
     { entry_date: "2026-12-10", version: 1, analysis: { diary_version: 1, status: "failed" } },
     { entry_date: "2026-12-11", version: 1, analysis: { diary_version: 1, status: "pending" } },
@@ -79,7 +87,7 @@ test("an edit during analysis discards the stale result and a delete removes it 
   const pending = api.analyze(id, version);
   assert.equal(groupOf(await api.get(id)), "pending");
   await api.update(id, version, { ...payload, body: "還在整理文字。" });
-  complete();
+  complete({ emotion_id: "neutral" });
   await pending;
   assert.equal(groupOf(await api.get(id)), "not_requested");
   await api.remove(id, 2);
@@ -90,6 +98,7 @@ test("validation and failed, retry, ambiguous analysis states", async () => {
   let attempts = 0;
   const api = newApi(async () => {
     if (attempts++ === 0) throw new Error("simulated failure");
+    return { emotion_id: null };
   });
   await assert.rejects(api.create({ ...payload, body: "  " }), /日記內容/);
   assert.throws(() => readFilters(new URLSearchParams("from=2026-12-11&to=2026-12-10")), /起始日期/);
