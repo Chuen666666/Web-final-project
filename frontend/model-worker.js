@@ -30,10 +30,17 @@ async function loadModel() {
 }
 
 async function analyze(text) {
-  model ??= loadModel().catch((error) => { model = undefined; throw error; });
+  model ??= loadModel().catch((error) => {
+    model = undefined;
+    throw error;
+  });
   const { session, ort, tokenizer } = await model;
-  const normalized = text.replace(/\r\n?/g, "\n").replace(/[ \t]*\n[ \t\n]*/g, "\n")
-    .replace(/([a-zA-Z0-9])\n(?=[a-zA-Z0-9])/g, "$1 ").replaceAll("\n", "").trim();
+  const normalized = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]*\n[ \t\n]*/g, "\n")
+    .replace(/([a-zA-Z0-9])\n(?=[a-zA-Z0-9])/g, "$1 ")
+    .replaceAll("\n", "")
+    .trim();
   const sentences = [];
   const chunks = [];
   for (const sentence of normalized.match(sentencePattern) ?? []) {
@@ -57,14 +64,17 @@ async function analyze(text) {
     });
     const tensor = (data) => new ort.Tensor("int64", data, [batch.length, width]);
     const { logits } = await session.run({
-      input_ids: tensor(ids), attention_mask: tensor(mask), token_type_ids: tensor(new BigInt64Array(ids.length)),
+      input_ids: tensor(ids),
+      attention_mask: tensor(mask),
+      token_type_ids: tensor(new BigInt64Array(ids.length)),
     });
     batch.forEach(({ ids: chunk, score }, index) => {
       score.valence += logits.data[index * 3] * chunk.length;
       score.arousal += logits.data[index * 3 + 1] * chunk.length;
     });
   }
-  const mean = (axis) => sentences.reduce((total, sentence) => total + sentence[axis] / sentence.count, 0) / sentences.length;
+  const mean = (axis) =>
+    sentences.reduce((total, sentence) => total + sentence[axis] / sentence.count, 0) / sentences.length;
   const clamp = (value) => Math.max(-2, Math.min(2, value));
   const valence = clamp((mean("valence") - 3.0911) * 1.5865);
   const arousal = clamp((mean("arousal") - 3.2706) * 1.8126);

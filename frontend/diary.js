@@ -10,7 +10,10 @@ export const emotionById = (id) => emotions.find((item) => item.id === id);
 export const isModelEmotion = (id) => typeof id === "string" && /^vad-[0-3]-[0-3]$/.test(id);
 
 const taipeiCalendar = new Intl.DateTimeFormat("en", {
-  timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+  timeZone: "Asia/Taipei",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
 });
 
 export function today(now = new Date()) {
@@ -19,8 +22,11 @@ export function today(now = new Date()) {
 }
 
 function validDate(value) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-    && new Date(value).toISOString().slice(0, 10) === value;
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
 }
 
 export function groupOf(entry) {
@@ -42,13 +48,22 @@ export function readFilters(values) {
   if ((from && !validDate(from)) || (to && !validDate(to))) throw new Error("請輸入有效的日期。");
   if (from && to && from > to) throw new Error("起始日期須早於或等於結束日期。");
   const emotion = values.get("emotion") ?? "";
-  return { from, to, emotion: emotionById(emotion) || isModelEmotion(emotion) || Object.hasOwn(statuses, emotion) ? emotion : "" };
+  return {
+    from,
+    to,
+    emotion: emotionById(emotion) || isModelEmotion(emotion) || Object.hasOwn(statuses, emotion) ? emotion : "",
+  };
 }
 
 export function filterDiaries(entries, { from = "", to = "", emotion = "" } = {}) {
-  return entries.filter((entry) => (
-    (!from || entry.entry_date >= from) && (!to || entry.entry_date <= to) && (!emotion || groupOf(entry) === emotion)
-  )).sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at));
+  return entries
+    .filter(
+      (entry) =>
+        (!from || entry.entry_date >= from) &&
+        (!to || entry.entry_date <= to) &&
+        (!emotion || groupOf(entry) === emotion),
+    )
+    .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at));
 }
 
 export function summarizeDiaries(entries, range) {
@@ -60,8 +75,10 @@ export function summarizeDiaries(entries, range) {
     counts.set(group, (counts.get(group) ?? 0) + 1);
     if (isModelEmotion(group)) labels.set(group, emotionLabel(entry));
   }
-  const distribution = [...labels].map(([id, name]) => ({ id, name, count: counts.get(id) ?? 0 }))
-    .filter(({ count }) => count).sort((a, b) => b.count - a.count);
+  const distribution = [...labels]
+    .map(([id, name]) => ({ id, name, count: counts.get(id) ?? 0 }))
+    .filter(({ count }) => count)
+    .sort((a, b) => b.count - a.count);
   const analyzed_count = distribution.reduce((total, { count }) => total + count, 0);
   for (const item of distribution) item.ratio = item.count / analyzed_count;
   const stateCounts = Object.fromEntries(Object.keys(statuses).map((key) => [key, counts.get(key) ?? 0]));
@@ -95,15 +112,23 @@ function sampleDiaries(day) {
     const date = new Date(day);
     date.setUTCDate(date.getUTCDate() - days);
     const entry_date = date.toISOString().slice(0, 10);
-    return { id: "sample-" + index, title, body, entry_date, version: 1, sample: true,
+    return {
+      id: "sample-" + index,
+      title,
+      body,
+      entry_date,
+      version: 1,
+      sample: true,
       created_at: entry_date + "T12:00:00.000Z",
-      analysis: emotion ? analysisFor(1, "succeeded", demoAnalysis(emotion)) : analysisFor(1, "not_requested") };
+      analysis: emotion ? analysisFor(1, "succeeded", demoAnalysis(emotion)) : analysisFor(1, "not_requested"),
+    };
   });
 }
 
 export function createDiaryApi({
   includeSamples = false,
-  now = () => new Date(), makeId = () => crypto.randomUUID(),
+  now = () => new Date(),
+  makeId = () => crypto.randomUUID(),
   wait = () => new Promise((resolve) => setTimeout(resolve, 600)),
   analyzeText = async (body) => {
     await wait();
@@ -120,18 +145,34 @@ export function createDiaryApi({
   }
 
   return {
-    async list(filters) { return structuredClone(filterDiaries([...entries.values()], filters)); },
-    async get(id) { return structuredClone(entries.get(id)); },
-    async summary(range) { return summarizeDiaries([...entries.values()], range); },
+    async list(filters) {
+      return structuredClone(filterDiaries([...entries.values()], filters));
+    },
+    async get(id) {
+      return structuredClone(entries.get(id));
+    },
+    async summary(range) {
+      return summarizeDiaries([...entries.values()], range);
+    },
     async create(payload) {
-      const entry = { ...validate(payload), id: makeId(), version: 1,
-        created_at: now().toISOString(), analysis: analysisFor(1, "not_requested") };
+      const entry = {
+        ...validate(payload),
+        id: makeId(),
+        version: 1,
+        created_at: now().toISOString(),
+        analysis: analysisFor(1, "not_requested"),
+      };
       entries.set(entry.id, entry);
       return structuredClone(entry);
     },
     async update(id, version, payload) {
       const previous = current(id, version);
-      const entry = { ...previous, ...validate(payload), version: version + 1, analysis: analysisFor(version + 1, "not_requested") };
+      const entry = {
+        ...previous,
+        ...validate(payload),
+        version: version + 1,
+        analysis: analysisFor(version + 1, "not_requested"),
+      };
       entries.set(id, entry);
       return structuredClone(entry);
     },

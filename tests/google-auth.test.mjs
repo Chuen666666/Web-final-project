@@ -3,9 +3,12 @@ import test from "node:test";
 import { createGoogleAuth, googleProfile, loginMessage } from "../frontend/google-auth.js";
 
 test("missing web configuration stops before loading the provider", async () => {
-  await assert.rejects(createGoogleAuth(null, () => assert.fail("SDK loaded without configuration")), {
-    code: "auth/configuration-missing",
-  });
+  await assert.rejects(
+    createGoogleAuth(null, () => assert.fail("SDK loaded without configuration")),
+    {
+      code: "auth/configuration-missing",
+    },
+  );
 });
 
 test("the navbar uses the Google provider profile and only loads Google-hosted photos", () => {
@@ -15,7 +18,12 @@ test("the navbar uses the Google provider profile and only loads Google-hosted p
     providerData: [{ providerId: "google.com", displayName: "Google name", photoURL }],
   };
   assert.deepEqual(googleProfile(user), { name: "Google name", photo: photoURL });
-  for (const rejected of ["javascript:alert(1)", "http://lh3.googleusercontent.com/a", "https://fake.googleusercontent.com.example/a", null]) {
+  for (const rejected of [
+    "javascript:alert(1)",
+    "http://lh3.googleusercontent.com/a",
+    "https://fake.googleusercontent.com.example/a",
+    null,
+  ]) {
     user.providerData[0].photoURL = rejected;
     assert.deepEqual(googleProfile(user), { name: "Google name", photo: "" });
   }
@@ -29,11 +37,18 @@ test("sign-in, session persistence, auth events and sign-out use the Firebase SD
   const member = { uid: "test-user" };
   let observe;
   class GoogleProvider {
-    setCustomParameters(parameters) { assert.deepEqual(parameters, { prompt: "select_account" }); }
+    setCustomParameters(parameters) {
+      assert.deepEqual(parameters, { prompt: "select_account" });
+    }
   }
 
   const client = await createGoogleAuth(config, async () => [
-    { initializeApp: (settings) => { assert.equal(settings, config); return "app"; } },
+    {
+      initializeApp: (settings) => {
+        assert.equal(settings, config);
+        return "app";
+      },
+    },
     {
       browserSessionPersistence: persistence,
       browserPopupRedirectResolver: resolver,
@@ -43,13 +58,19 @@ test("sign-in, session persistence, auth events and sign-out use the Firebase SD
         assert.deepEqual(options, { persistence, popupRedirectResolver: resolver });
         return firebaseAuth;
       },
-      onAuthStateChanged: (auth, callback) => { assert.equal(auth, firebaseAuth); observe = callback; },
+      onAuthStateChanged: (auth, callback) => {
+        assert.equal(auth, firebaseAuth);
+        observe = callback;
+      },
       signInWithPopup: async (auth, provider) => {
         assert.equal(auth, firebaseAuth);
         assert(provider instanceof GoogleProvider);
         observe(member);
       },
-      signOut: async (auth) => { assert.equal(auth, firebaseAuth); observe(null); },
+      signOut: async (auth) => {
+        assert.equal(auth, firebaseAuth);
+        observe(null);
+      },
     },
   ]);
   const changes = [];

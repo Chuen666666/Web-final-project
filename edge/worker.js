@@ -22,19 +22,27 @@ async function firebaseOwner(request) {
   if (!token || token.length > 8192) return null;
   const response = await fetch(
     "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(firebaseConfig.apiKey),
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token }),
-      signal: AbortSignal.timeout(8000) },
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: token }),
+      signal: AbortSignal.timeout(8000),
+    },
   );
   if (response.status === 400 || response.status === 401) return null;
   if (!response.ok) throw new Error("Firebase unavailable");
   const user = (await response.json()).users?.[0];
   if (!user?.localId || user.disabled) return null;
   try {
-    // The account lookup above verifies the token. Keep it scoped to this Firebase project.
+    // Account lookup verifies the token. The issuer and audience checks bind it to our Firebase project.
     const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0))));
-    if (claims.sub === user.localId && claims.aud === firebaseConfig.projectId
-      && claims.iss === `https://securetoken.google.com/${firebaseConfig.projectId}`) return user.localId;
+    if (
+      claims.sub === user.localId &&
+      claims.aud === firebaseConfig.projectId &&
+      claims.iss === `https://securetoken.google.com/${firebaseConfig.projectId}`
+    )
+      return user.localId;
   } catch {
     return null;
   }
@@ -67,10 +75,18 @@ async function readBody(request) {
 }
 
 function validDraft({ entry_date, title = "", body } = {}) {
-  if (typeof entry_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(entry_date)
-    || !Number.isFinite(Date.parse(entry_date)) || new Date(entry_date).toISOString().slice(0, 10) !== entry_date
-    || typeof title !== "string" || typeof body !== "string" || title.trim().length > 80
-    || !body.trim() || body.trim().length > 5000) return null;
+  if (
+    typeof entry_date !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(entry_date) ||
+    !Number.isFinite(Date.parse(entry_date)) ||
+    new Date(entry_date).toISOString().slice(0, 10) !== entry_date ||
+    typeof title !== "string" ||
+    typeof body !== "string" ||
+    title.trim().length > 80 ||
+    !body.trim() ||
+    body.trim().length > 5000
+  )
+    return null;
   return [entry_date, title.trim(), body.trim()];
 }
 
@@ -90,22 +106,29 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
       if (modelFiles.has(asset) && (request.method === "GET" || request.method === "HEAD")) {
         try {
           const upstream = await fetch(releaseAssets + asset, {
-            method: request.method, cf: { cacheEverything: true, cacheTtl: 86400 },
+            method: request.method,
+            cf: { cacheEverything: true, cacheTtl: 86400 },
           });
           if (!upstream.ok) return failure(503, "model_unavailable");
-          return new Response(upstream.body, { headers: {
-            "Content-Type": modelFiles.get(asset), "Cache-Control": "public, max-age=86400",
-          } });
+          return new Response(upstream.body, {
+            headers: {
+              "Content-Type": modelFiles.get(asset),
+              "Cache-Control": "public, max-age=86400",
+            },
+          });
         } catch {
           return failure(503, "model_unavailable");
         }
       }
       if (path === "/inference-config.js") {
-        return new Response(`export const modelAnalysisEnabled = true;
+        return new Response(
+          `export const modelAnalysisEnabled = true;
           export const browserAnalysisEnabled = true;
-          export const persistentDiaryEnabled = ${Boolean(env.DIARIES)};`, {
-          headers: { ...noStore, "Content-Type": "text/javascript; charset=utf-8" },
-        });
+          export const persistentDiaryEnabled = ${Boolean(env.DIARIES)};`,
+          {
+            headers: { ...noStore, "Content-Type": "text/javascript; charset=utf-8" },
+          },
+        );
       }
       if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
       const match = /^\/api\/v1\/diaries(?:\/([^/]+)(\/analyses)?)?$/.exec(path);
@@ -125,17 +148,24 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
           if (request.method === "GET") {
             const cursor = url.searchParams.get("after") ?? "";
             if (cursor && !idPattern.test(cursor)) return failure(400, "invalid_cursor");
-            const { results } = await db.prepare("SELECT * FROM diaries WHERE owner_id = ? AND id > ? ORDER BY id LIMIT ?")
-              .bind(owner, cursor, pageSize + 1).all();
+            const { results } = await db
+              .prepare("SELECT * FROM diaries WHERE owner_id = ? AND id > ? ORDER BY id LIMIT ?")
+              .bind(owner, cursor, pageSize + 1)
+              .all();
             const page = results.slice(0, pageSize);
             return json({ entries: page.map(diaryJson), after: results.length > pageSize ? page.at(-1).id : null });
           }
           if (request.method !== "POST") return failure(405, "method_not_allowed");
           const draft = validDraft((await readBody(request)) ?? {});
           if (!draft) return failure(400, "invalid_diary");
-          const row = await db.prepare(`
+          const row = await db
+            .prepare(
+              `
             INSERT INTO diaries (owner_id, id, entry_date, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING *
-          `).bind(owner, crypto.randomUUID(), ...draft, new Date().toISOString()).first();
+          `,
+            )
+            .bind(owner, crypto.randomUUID(), ...draft, new Date().toISOString())
+            .first();
           return json(diaryJson(row), 201);
         }
         const row = await db.prepare("SELECT * FROM diaries WHERE owner_id = ? AND id = ?").bind(owner, id).first();
@@ -150,27 +180,41 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
           const result = modelResult(payload.emotion_id);
           if (!result && payload.failed !== true) return failure(400, "invalid_analysis");
           if (row.analysis_status === "succeeded") return json(diaryJson(row));
-          const saved = await db.prepare(`
+          const saved = await db
+            .prepare(
+              `
             UPDATE diaries SET analysis_status = ?, analysis_result = ?
             WHERE owner_id = ? AND id = ? AND version = ? AND analysis_status != 'succeeded' RETURNING *
-          `).bind(result ? "succeeded" : "failed", result ? JSON.stringify(result) : null, owner, id, row.version).first();
+          `,
+            )
+            .bind(result ? "succeeded" : "failed", result ? JSON.stringify(result) : null, owner, id, row.version)
+            .first();
           if (saved) return json(diaryJson(saved));
-          const current = await db.prepare("SELECT * FROM diaries WHERE owner_id = ? AND id = ? AND version = ?")
-            .bind(owner, id, row.version).first();
+          const current = await db
+            .prepare("SELECT * FROM diaries WHERE owner_id = ? AND id = ? AND version = ?")
+            .bind(owner, id, row.version)
+            .first();
           return current ? json(diaryJson(current)) : failure(409, "stale_diary");
         }
         if (request.method === "DELETE") {
-          const removed = await db.prepare("DELETE FROM diaries WHERE owner_id = ? AND id = ? AND version = ? RETURNING id")
-            .bind(owner, id, row.version).first();
+          const removed = await db
+            .prepare("DELETE FROM diaries WHERE owner_id = ? AND id = ? AND version = ? RETURNING id")
+            .bind(owner, id, row.version)
+            .first();
           return removed ? json({ removed: true }) : failure(409, "stale_diary");
         }
         const draft = validDraft(payload);
         if (!draft) return failure(400, "invalid_diary");
-        const updated = await db.prepare(`
+        const updated = await db
+          .prepare(
+            `
           UPDATE diaries SET entry_date = ?, title = ?, body = ?, version = version + 1, analysis_status = 'not_requested',
             analysis_result = NULL
           WHERE owner_id = ? AND id = ? AND version = ? RETURNING *
-        `).bind(...draft, owner, id, row.version).first();
+        `,
+          )
+          .bind(...draft, owner, id, row.version)
+          .first();
         return updated ? json(diaryJson(updated)) : failure(409, "stale_diary");
       } catch {
         return failure(503, "service_unavailable");

@@ -78,7 +78,6 @@ def collect_datasets(
                 resp = fetcher.fetch(dataset.url)
                 if not source.allows(resp.url):
                     raise CrawlError(f'轉址到來源以外的網站，略過：{dataset.url} → {resp.url}')
-                # 資料集檔案依規定是 UTF-8，不依賴自動判斷編碼
                 rows = list(parse_dataset_rows(resp.content.decode('utf-8'), source, dataset, dataset_version))
             except (CrawlError, UnicodeDecodeError) as exc:
                 logger.warning('無法讀取資料集 %s：%s', dataset.url, exc)

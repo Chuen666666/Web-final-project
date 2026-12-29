@@ -12,18 +12,24 @@ test("saved diaries and client model results stay with their owner and current v
   const DIARIES = {
     prepare(sql) {
       const statement = sqlite.prepare(sql);
-      return { bind: (...values) => ({
-        first: async () => statement.get(...values),
-        all: async () => ({ results: statement.all(...values) }),
-      }) };
+      return {
+        bind: (...values) => ({
+          first: async () => statement.get(...values),
+          all: async () => ({ results: statement.all(...values) }),
+        }),
+      };
     },
   };
   const worker = diaryWorker({ authorize: (request) => request.headers.get("x-test-owner") });
-  const call = (path = "", owner = "alice", method = "GET", payload) => worker.fetch(
-    new Request("https://diary.test/api/v1/diaries" + path, {
-      method, headers: { "x-test-owner": owner, "Content-Type": "application/json" }, body: JSON.stringify(payload),
-    }), { DIARIES },
-  );
+  const call = (path = "", owner = "alice", method = "GET", payload) =>
+    worker.fetch(
+      new Request("https://diary.test/api/v1/diaries" + path, {
+        method,
+        headers: { "x-test-owner": owner, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      { DIARIES },
+    );
 
   try {
     assert.equal((await call("", "")).status, 401);

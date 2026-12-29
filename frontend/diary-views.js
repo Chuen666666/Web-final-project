@@ -29,9 +29,13 @@ function journalForm(entry, link) {
 
 function bars(summary) {
   if (!summary.analyzed_count) return '<p class="empty">這段期間還沒有可統計的情緒結果。</p>';
-  return `<ul class="bars" role="list">${summary.distribution.map(({ id, name, count, ratio }) => `
+  return `<ul class="bars" role="list">${summary.distribution
+    .map(
+      ({ id, name, count, ratio }) => `
     <li data-emotion="${e(id)}"><span>${e(name)}</span><div class="track" aria-hidden="true"><span style="width:${ratio * 100}%"></span></div>
-      <span class="bar-number">${count} 篇 · ${percent.format(ratio)}</span></li>`).join("")}</ul>`;
+      <span class="bar-number">${count} 篇 · ${percent.format(ratio)}</span></li>`,
+    )
+    .join("")}</ul>`;
 }
 
 function hasFilters(values) {
@@ -64,11 +68,19 @@ export function renderHome(entries, summary, values, error, link, { demo, useMod
       <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">${entries.length} 篇</span></div>
       ${filters(values, link, { labels: useModel ? summary.distribution : emotions })}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
-      ${entries.length ? `<ul class="entries" role="list">${entries.map((entry) => `
+      ${
+        entries.length
+          ? `<ul class="entries" role="list">${entries
+              .map(
+                (entry) => `
         <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id })}">
           <div class="entry-copy"><h3>${e(entry.title || "未命名日記")}</h3><p>${e(entry.body.slice(0, 110))}</p></div>
           <div class="entry-meta">${badge(entry)}${timeTag(entry.entry_date)}</div>
-        </a></li>`).join("")}</ul>` : `<p class="empty padded">${hasFilters(values) ? "沒有符合條件的日記。" : "還沒有日記。可以從上方寫下第一篇。"}</p>`}
+        </a></li>`,
+              )
+              .join("")}</ul>`
+          : `<p class="empty padded">${hasFilters(values) ? "沒有符合條件的日記。" : "還沒有日記。可以從上方寫下第一篇。"}</p>`
+      }
     </section>`;
 }
 
@@ -82,28 +94,37 @@ export function renderStats(summary, values, error, link) {
         <p class="coverage"><strong>${summary.analyzed_count}</strong><span> / ${summary.total_diaries} 篇有情緒結果</span></p>
         ${bars(summary)}
         <p class="caption">依日記日期計算。每篇日記只計一次，以有有效情緒結果的篇數作為分母。</p>
-        <dl class="status-counts">${Object.entries(statuses).map(([id, label]) => `<div><dt>${label}</dt><dd>${summary.statuses[id]} 篇</dd></div>`).join("")}</dl>
+        <dl class="status-counts">${Object.entries(statuses)
+          .map(([id, label]) => `<div><dt>${label}</dt><dd>${summary.statuses[id]} 篇</dd></div>`)
+          .join("")}</dl>
       </div>
     </section>`;
 }
 
 export function renderEntry(entry, edit, link, useModel, persistent = false, browserModel = false) {
-  if (!entry) return `${heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
+  if (!entry)
+    return `${heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
   const group = groupOf(entry);
   const canAnalyze = group === "not_requested" || group === "failed";
-  const message = {
-    not_requested: "這個版本尚未分析。",
-    pending: "正在分析這個版本…",
-    failed: "分析暫時失敗，可以重試。",
-    unclassified: "這篇日記目前沒有可採用的情緒標籤。",
-  }[group] ?? (useModel ? "這是目前日記版本的模型結果。" : "此標籤為目前日記版本的示範結果。");
-  const caption = browserModel ? "在這台裝置執行 MacBERT。首次分析需下載約 120 MB 的模型和執行檔。"
-    : useModel ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
-    : "試閱以簡單的情緒詞規則示範分析流程，情緒標籤可供回顧與就診討論。";
-  const analyzeLabel = group === "failed" ? "重試分析" : (useModel ? "開始模型分析" : "開始示範分析");
+  const message =
+    {
+      not_requested: "這個版本尚未分析。",
+      pending: "正在分析這個版本…",
+      failed: "分析暫時失敗，可以重試。",
+      unclassified: "這篇日記目前沒有可採用的情緒標籤。",
+    }[group] ?? (useModel ? "這是目前日記版本的模型結果。" : "此標籤為目前日記版本的示範結果。");
+  const caption = browserModel
+    ? "在這台裝置執行 MacBERT。首次分析需下載約 120 MB 的模型和執行檔。"
+    : useModel
+      ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
+      : "試閱以簡單的情緒詞規則示範分析流程，情緒標籤可供回顧與就診討論。";
+  const analyzeLabel = group === "failed" ? "重試分析" : useModel ? "開始模型分析" : "開始示範分析";
 
   return `<a class="back" data-nav href="${link()}">返回日記列表</a>
-    ${edit ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link) : `
+    ${
+      edit
+        ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link)
+        : `
       <header class="page-heading"><h1>${e(entry.title || "未命名日記")}</h1><p>${timeTag(entry.entry_date)}${entry.sample ? " · 示例日記" : ""}</p></header>
       <div class="detail-grid">
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>
@@ -117,5 +138,6 @@ export function renderEntry(entry, edit, link, useModel, persistent = false, bro
           <p class="caption">${caption}</p>
           ${canAnalyze ? `<button class="primary" data-action="analyze" data-version="${entry.version}">${analyzeLabel}</button>` : ""}
         </section>
-      </div><p class="form-error" role="alert" hidden></p>`}`;
+      </div><p class="form-error" role="alert" hidden></p>`
+    }`;
 }

@@ -16,7 +16,6 @@ from .sources import Source, SourceConfigError, load_sources
 
 logger = logging.getLogger('crawler')
 
-# 私有資料 repo，依 README「訓練資料」clone 在主專案旁邊；原始輸出放在它被 Git 忽略的 raw/<來源>/<批次>.jsonl
 DATA_REPO = Path('../WebFinalProject_TrainingData')
 BATCH_PATTERN = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 
@@ -97,7 +96,6 @@ def main(argv: list[str] | None = None) -> int:
     for source in selected:
         if args.output is None:
             output = raw_output(source, args.batch)
-            # 同一來源先前的批次也算已蒐集，新批次只放新的日記
             history = [path for path in sorted(output.parent.glob('*.jsonl')) if path != output]
         else:
             output, history = args.output, []

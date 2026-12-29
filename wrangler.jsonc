@@ -1,28 +1,24 @@
 {
-	"name": "web-final-project",
-	"main": "./edge/worker.js",
-	"compatibility_date": "2026-12-03",
-	"workers_dev": true,
-	"routes": [
-		{
-			"pattern": "final.chuen666666.com",
-			"custom_domain": true
-		}
-	],
-	"assets": {
-		"directory": "./frontend",
-		"binding": "ASSETS",
-		"run_worker_first": [
-			"/api/*",
-			"/inference-config.js",
-			"/models/*"
-		]
-	},
-	"d1_databases": [
-		{
-			"binding": "DIARIES",
-			"database_name": "web-final-private-diaries",
-			"database_id": "77961447-74f3-4f07-affe-7b28c8f03f4a"
-		}
-	]
+  "name": "web-final-project",
+  "main": "./edge/worker.js",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "final.chuen666666.com",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./frontend",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/inference-config.js", "/models/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DIARIES",
+      "database_name": "web-final-private-diaries",
+      "database_id": "77961447-74f3-4f07-affe-7b28c8f03f4a"
+    }
+  ]
 }

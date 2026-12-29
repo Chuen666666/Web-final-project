@@ -2,24 +2,11 @@ import json
 from pathlib import Path
 
 
-DATA_ROOT = (
-    Path(__file__).resolve().parents[2]
-    / 'WebFinalProject_TrainingData'
-)
+DATA_ROOT = Path(__file__).resolve().parents[2] / 'WebFinalProject_TrainingData'
 
-DATA_PATH_V001 = (
-    DATA_ROOT
-    / 'processed'
-    / 'v001'
-    / 'diaries.jsonl'
-)
+DATA_PATH_V001 = DATA_ROOT / 'processed' / 'v001' / 'diaries.jsonl'
 
-DATA_PATH_V002 = (
-    DATA_ROOT
-    / 'processed'
-    / 'v002'
-    / 'diaries.jsonl'
-)
+DATA_PATH_V002 = DATA_ROOT / 'processed' / 'v002' / 'diaries.jsonl'
 
 # 保留舊程式相容性
 DATA_PATH = DATA_PATH_V001

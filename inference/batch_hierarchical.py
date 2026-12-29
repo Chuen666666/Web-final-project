@@ -6,12 +6,7 @@ from inference.model import VADModel
 from preprocessing.dataset import DATA_PATH, load_dataset
 
 
-OUTPUT_DIR = (
-    DATA_PATH.parents[2]
-    / 'scratch'
-    / 'vad_v001'
-    / 'experiment_b'
-)
+OUTPUT_DIR = DATA_PATH.parents[2] / 'scratch' / 'vad_v001' / 'experiment_b'
 
 
 def main():
@@ -29,24 +24,13 @@ def main():
     start = time.perf_counter()
 
     for i, record in enumerate(records, start=1):
+        article_id = f'{record["source_id"]}:{record["source_item_id"]}'
 
-        article_id = (
-            f"{record['source_id']}:"
-            f"{record['source_item_id']}"
-        )
-
-        analysis = analyzer.analyze(
-            record['text'],
-            article_id=article_id,
-            batch_size=64
-        )
+        analysis = analyzer.analyze(record['text'], article_id=article_id, batch_size=64)
 
         article = analysis['aggregation']['article']
 
-        sentence_count = analysis.get(
-            'sentence_count',
-            analysis.get('paragraph_count')
-        )
+        sentence_count = analysis.get('sentence_count', analysis.get('paragraph_count'))
 
         if sentence_count is None:
             raise KeyError('Missing sentence count')
@@ -54,16 +38,18 @@ def main():
         if sentence_count > 1:
             multi_sentence_count += 1
 
-        results.append({
-            'source_id': record['source_id'],
-            'source_item_id': record['source_item_id'],
-            'label': record['label'],
-            'sentence_count': sentence_count,
-            'chunk_count': analysis['chunk_count'],
-            'valence': article['valence'],
-            'arousal': article['arousal'],
-            'dominance': article['dominance']
-        })
+        results.append(
+            {
+                'source_id': record['source_id'],
+                'source_item_id': record['source_item_id'],
+                'label': record['label'],
+                'sentence_count': sentence_count,
+                'chunk_count': analysis['chunk_count'],
+                'valence': article['valence'],
+                'arousal': article['arousal'],
+                'dominance': article['dominance'],
+            }
+        )
 
         if i % 500 == 0:
             print(f'Progress: {i}/{len(records)}')
@@ -76,13 +62,7 @@ def main():
 
     with output_path.open('x', encoding='utf-8') as file:
         for result in results:
-            file.write(
-                json.dumps(
-                    result,
-                    ensure_ascii=False,
-                    allow_nan=False
-                ) + '\n'
-            )
+            file.write(json.dumps(result, ensure_ascii=False, allow_nan=False) + '\n')
 
     print('-' * 50)
     print(f'Total Predictions: {len(results)}')

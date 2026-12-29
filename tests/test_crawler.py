@@ -129,7 +129,6 @@ class ParserAndCleanTests(unittest.TestCase):
             self.assertNotIn(noise, joined)
 
     def test_extract_paragraphs_reads_text_outside_p_tags_and_drops_link_only_blocks(self):
-        # 仿照真實網站：內文放在 <div>，頁首是只有連結的段落
         html = """
         <html><body>
           <div class="header-box"><p><a href="/">日記站</a></p><p><a href="/login">Login</a></p></div>
@@ -228,7 +227,7 @@ class FetcherTests(unittest.TestCase):
 
     def test_rate_limit_waits_between_requests_to_same_host(self):
         fetcher, _, clock = make_fetcher({URL: FakeResponse(URL, text=ENTRY_HTML)}, min_interval=2.0)
-        fetcher.fetch(URL)  # robots.txt 與日記各一次請求
+        fetcher.fetch(URL)
         self.assertEqual(clock.sleeps, [2.0])
 
     def test_retries_on_server_error_then_succeeds(self):
@@ -269,7 +268,6 @@ class CollectTests(unittest.TestCase):
         stats, _ = self.run_collect(routes, [URL, empty])
         self.assertEqual(stats, CollectStats(added=1, failed=1))
 
-        # 重跑：同一則日記不再下載，也不再寫入
         stats, session = self.run_collect(routes, [URL, f'{URL}#comments'])
         self.assertEqual(stats, CollectStats(skipped=2))
         self.assertEqual(session.calls, [])
@@ -309,7 +307,6 @@ class CollectTests(unittest.TestCase):
         self.assertFalse(self.output.read_text(encoding='utf-8'))
 
     def test_redirected_entry_is_recognized_on_rerun(self):
-        # 列表頁連到 /entries/1，網站轉址到 /entries/1/；重跑時不能再下載，否則 --limit 會一直卡在同幾則
         final = f'{URL}/'
         routes = {URL: FakeResponse(final, text=ENTRY_HTML), URL2: FakeResponse(URL2, text=SECOND_ENTRY_HTML)}
         stats, _ = self.run_collect(routes, [URL, URL2], limit=1)
@@ -322,7 +319,6 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(stats, CollectStats(added=1, skipped=1))
         self.assertNotIn(URL, session.calls)
 
-        # 其他頁面直接連到轉址後的網址，也認得是同一則
         stats, session = self.run_collect(routes, [final])
         self.assertEqual(stats, CollectStats(skipped=1))
         self.assertEqual(session.calls, [])
@@ -385,7 +381,6 @@ class DiscoverTests(unittest.TestCase):
         self.assertEqual(discover_listing(fetcher, page), [URL])
 
 
-# 合成的資料集 CSV：內容由專案編寫，格式仿照 Hugging Face 上的 CSV 資料集
 DATASET_URL = 'https://data.example.com/datasets/demo/raw/abc123/data.csv'
 DATASET_CSV = (
     '\ufefftext,emotion\n'
@@ -424,7 +419,7 @@ class DatasetTests(unittest.TestCase):
     def test_rows_keep_source_label_and_row_ids(self):
         rows = list(parse_dataset_rows(DATASET_CSV, self.source, self.source.datasets[0], 'v0'))
         self.assertEqual(len(rows), 5)
-        self.assertIsNone(rows[2])  # 空白內文
+        self.assertIsNone(rows[2])
         first, second = rows[0], rows[1]
         self.assertEqual(first.source_item_id, '/datasets/demo/raw/abc123/data.csv#row-1')
         self.assertEqual(first.source_url, f'{DATASET_URL}#row-1')
@@ -461,7 +456,7 @@ class DatasetTests(unittest.TestCase):
         sources = load_sources(Path(__file__).resolve().parents[1] / 'crawler' / 'sources.json')
         self.assertEqual(list(sources), ['chinese-medd'])
         dataset = sources['chinese-medd'].datasets[0]
-        self.assertRegex(dataset.url, r'/raw/[0-9a-f]{40}/data\.csv$')  # 固定版本
+        self.assertRegex(dataset.url, r'/raw/[0-9a-f]{40}/data\.csv$')
 
 
 class CliTests(unittest.TestCase):
@@ -510,7 +505,6 @@ class CliTests(unittest.TestCase):
         return code, out.getvalue()
 
     def test_cli_writes_each_source_batch_under_data_repo_raw(self):
-        # 依資料 repo 規定：raw/<來源>/<批次>.jsonl
         data_repo = self.dir / 'WebFinalProject_TrainingData'
         data_repo.mkdir()
         routes = {URL: FakeResponse(URL, text=ENTRY_HTML)}

@@ -42,10 +42,9 @@ def split_long_sentence(text, tokenizer, max_length=256):
             chunks.append(remaining)
             break
 
-        # 第一個超出預算的 Token 在原文中的位置
         cut = max(1, offsets[budget][0])
 
-        # 重新分詞，確認切分後符合長度限制
+        # 切片後重新分詞可能增加 token 數。
         while count_tokens(remaining[:cut], tokenizer) > max_length:
             if cut == 1:
                 raise ValueError('Unable to split text')
@@ -59,21 +58,16 @@ def split_long_sentence(text, tokenizer, max_length=256):
 
 
 def normalize_text(text: str) -> str:
-    # 統一換行格式
     text = text.replace('\r\n', '\n').replace('\r', '\n')
 
-    # 合併連續換行及其周圍空白
     text = re.sub(r'[ \t]*\n[ \t\n]*', '\n', text)
 
-    # 保留英文及數字之間的空格
     text = re.sub(r'(?<=[a-zA-Z0-9])\n(?=[a-zA-Z0-9])', ' ', text)
 
-    # 移除剩餘換行
     return text.replace('\n', '').strip()
 
 
 def chunk_article(text, tokenizer, max_length=256):
-    # 新增：文字正規化
     text = normalize_text(text)
 
     if not text:

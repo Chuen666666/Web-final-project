@@ -12,7 +12,7 @@ MOOD_MATRIX = (
     ('憤怒', '焦慮', '驚喜', '興奮'),
     ('煩躁', '緊張', '愉快', '開心'),
     ('悲傷', '失落', '平靜', '滿足'),
-    ('沮喪', '疲倦', '放鬆', '安心')
+    ('沮喪', '疲倦', '放鬆', '安心'),
 )
 
 
@@ -24,20 +24,10 @@ def classify_mood(valence: float, arousal: float) -> dict:
     if not (-2 <= valence <= 2 and -2 <= arousal <= 2):
         raise ValueError('Coordinates must be within [-2, 2]')
 
-    # 中性區域
     if hypot(valence, arousal) <= NEUTRAL_RADIUS:
-        return {
-            'emotion': '中性',
-            'row': None,
-            'column': None
-        }
+        return {'emotion': '中性', 'row': None, 'column': None}
 
-    # 計算 Mood Meter 位置
     column = bisect_right(VALENCE_THRESHOLDS, valence)
     row = 3 - bisect_right(AROUSAL_THRESHOLDS, arousal)
 
-    return {
-        'emotion': MOOD_MATRIX[row][column],
-        'row': row,
-        'column': column
-    }
+    return {'emotion': MOOD_MATRIX[row][column], 'row': row, 'column': column}

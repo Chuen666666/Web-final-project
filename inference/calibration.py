@@ -14,7 +14,4 @@ def calibrate(valence: float, arousal: float) -> dict:
     v = (valence - VALENCE_CENTER) * VALENCE_SCALE
     a = (arousal - AROUSAL_CENTER) * AROUSAL_SCALE
 
-    return {
-        'valence': clamp(v),
-        'arousal': clamp(a)
-    }
+    return {'valence': clamp(v), 'arousal': clamp(a)}

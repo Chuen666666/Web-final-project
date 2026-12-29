@@ -93,7 +93,6 @@ class Fetcher:
         elif resp.status_code in (401, 403) or resp.status_code >= 500:
             parser.disallow_all = True
         else:
-            # 沒有 robots.txt（例如 404）代表沒有限制
             parser.allow_all = True
         return parser
 

@@ -31,7 +31,7 @@ class OfflineModel:
 
 @pytest.fixture(scope='module')
 def analyzer():
-    if os.getenv("RUN_VAD_MODEL") == "1":
+    if os.getenv('RUN_VAD_MODEL') == '1':
         from inference.model import VADModel
 
         return DiaryAnalyzer(VADModel())
@@ -58,18 +58,10 @@ def test_formatting_robustness(analyzer):
         article = result['aggregation']['article']
         baseline_article = baseline['aggregation']['article']
 
-        # 比較原始 VAD 座標
         for key in ('valence', 'arousal', 'dominance'):
-            assert article[key] == pytest.approx(
-                baseline_article[key],
-                abs=1e-5
-            )
+            assert article[key] == pytest.approx(baseline_article[key], abs=1e-5)
 
-        # 比較校準後 VA 座標
-        assert article['calibrated'] == pytest.approx(
-            baseline_article['calibrated'],
-            abs=1e-5
-        )
+        assert article['calibrated'] == pytest.approx(baseline_article['calibrated'], abs=1e-5)
 
 
 def test_long_sentence(analyzer):
