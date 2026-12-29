@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="寫下日常，回顧日記中表達的情緒。">
-    <title>日記與情緒</title>
+    <title>使用說明｜日記與情緒</title>
     <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="app.js"></script>
@@ -15,8 +15,9 @@
       <div class="header-inner">
         <a class="brand" href="?" data-nav>日記與情緒</a>
         <nav id="diary-nav" aria-label="主選單">
-          <a href="?mode=demo" data-nav data-section="home">訪客日記</a>
-          <a href="?mode=demo&amp;view=stats" data-nav data-section="stats">情緒統計</a>
+          <a href="?" data-nav data-section="home" hidden>我的日記</a>
+          <a href="?view=stats" data-nav data-section="stats" hidden>情緒統計</a>
+          <a href="?view=guide" data-nav data-section="guide" aria-current="page">使用說明</a>
         </nav>
         <div id="account" class="account">
           <button id="account-trigger" type="button" aria-label="使用 Google 帳號登入">
@@ -34,13 +35,73 @@
       </div>
     </header>
     <div class="workspace">
-      <div id="diary-notice" class="notice">
-        <strong>訪客模式</strong>
-        <span>請使用虛構內容。異動僅保留在此頁，重新整理後清除。</span>
+      <div id="diary-notice" class="notice" hidden>
+        <strong>本機試閱</strong>
+        <span>日記暫存於此分頁，重新整理後會清除。</span>
       </div>
-      <main id="main" tabindex="-1" aria-busy="true">
-        <p role="status">正在開啟日記…</p>
-        <noscript><p>請啟用 JavaScript 以使用前端試閱。</p></noscript>
+      <main id="main" tabindex="-1">
+        <article id="guide" aria-labelledby="guide-title">
+          <header class="page-heading guide-intro">
+            <div>
+              <h1 id="guide-title">使用說明</h1>
+              <p>寫下日常，分析每篇日記的情緒，再回顧一段時間的情緒分布。</p>
+            </div>
+            <button id="guide-sign-in" type="button" class="primary" hidden>使用 Google 帳號登入</button>
+          </header>
+          <p id="guide-error" class="form-error" role="alert" hidden></p>
+          <noscript><p>請啟用 JavaScript 以登入、儲存與分析日記。</p></noscript>
+          <div class="guide-grid">
+            <section aria-labelledby="guide-steps-title">
+              <h2 id="guide-steps-title">操作步驟</h2>
+              <ol class="guide-steps">
+                <li>
+                  <strong>登入</strong>
+                  <p>使用 Google 帳號登入，開啟「我的日記」。</p>
+                </li>
+                <li>
+                  <strong>寫下日記</strong>
+                  <p>選擇日期並填寫內文，再點「儲存日記」。標題可留白。</p>
+                </li>
+                <li>
+                  <strong>分析情緒</strong>
+                  <p>在日記詳情點「開始模型分析」。編輯內容後，可重新分析新版日記。</p>
+                </li>
+                <li>
+                  <strong>回顧與篩選</strong>
+                  <p>在「我的日記」依日期或情緒篩選，或到「情緒統計」查看指定期間的分布。</p>
+                </li>
+              </ol>
+            </section>
+            <section class="guide-details" aria-labelledby="guide-specs-title">
+              <h2 id="guide-specs-title">使用規格</h2>
+              <dl class="guide-specs">
+                <div>
+                  <dt>字數上限</dt>
+                  <dd>標題 80 字，內文 5,000 字。</dd>
+                </div>
+                <div>
+                  <dt>情緒模型</dt>
+                  <dd>MacBERT 以中文為主，每篇最多一個主要情緒標籤。中性也是有效結果，文字不足時可能顯示未判定。</dd>
+                </div>
+                <div>
+                  <dt>首次分析</dt>
+                  <dd>需下載約 120 MB 的模型與執行檔，下載完成後由瀏覽器執行分析。</dd>
+                </div>
+                <div>
+                  <dt>統計方式</dt>
+                  <dd>每篇日記只計一次，比例以指定期間內有有效結果的篇數為分母。</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+          <section class="guide-notes" aria-labelledby="guide-data-title">
+            <h2 id="guide-data-title">資料保存與隱私</h2>
+            <p>
+              正式網站將日記和情緒結果儲存到你的帳號。只有登入該帳號才能查看、編輯或刪除。情緒分析在你的裝置上執行。
+            </p>
+          </section>
+        </article>
+        <div id="diary-content" hidden></div>
       </main>
       <footer>本平台僅供日記回顧與醫療輔助理解。醫療診斷、治療和處置應以醫師的專業判斷為準。</footer>
     </div>

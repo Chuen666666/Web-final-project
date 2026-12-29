@@ -1,4 +1,4 @@
-import { emotionLabel, emotions, groupOf, statuses, today } from "./diary.js";
+import { emotionLabel, groupOf, statuses, today } from "./diary.js";
 import { escapeHtml as e, selectOptions, timeTag } from "./view-utils.js";
 
 const percent = new Intl.NumberFormat("zh-TW", { style: "percent", maximumFractionDigits: 1 });
@@ -42,7 +42,7 @@ function hasFilters(values) {
   return ["from", "to", "emotion"].some((key) => values.get(key));
 }
 
-function filters(values, link, { stats = false, labels = emotions } = {}) {
+function filters(values, link, { stats = false, labels = [] } = {}) {
   const options = [...labels, ...Object.entries(statuses).map(([id, name]) => ({ id, name }))];
   return `<form class="filters" data-submit="filter" aria-label="${stats ? "統計期間" : "日記篩選"}">
     <label>起始日期<input type="date" name="from" value="${e(values.get("from"))}"></label>
@@ -54,8 +54,8 @@ function filters(values, link, { stats = false, labels = emotions } = {}) {
   </form>`;
 }
 
-export function renderHome(entries, summary, values, error, link, { demo, useModel }) {
-  return `${heading(demo ? "訪客日記" : "我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
+export function renderHome(entries, summary, values, error, link) {
+  return `${heading("我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
     <div class="home-grid">${journalForm(undefined, link)}
       <section class="panel snapshot" aria-labelledby="snapshot-title">
         <div class="panel-heading"><h2 id="snapshot-title">情緒概覽</h2><a data-nav href="${link({ view: "stats" })}">查看統計</a></div>
@@ -66,7 +66,7 @@ export function renderHome(entries, summary, values, error, link, { demo, useMod
     </div>
     <section class="panel history" aria-labelledby="history-title">
       <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">${entries.length} 篇</span></div>
-      ${filters(values, link, { labels: useModel ? summary.distribution : emotions })}
+      ${filters(values, link, { labels: summary.distribution })}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
       ${
         entries.length
@@ -105,27 +105,27 @@ export function renderEntry(entry, edit, link, useModel, persistent = false, bro
   if (!entry)
     return `${heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
   const group = groupOf(entry);
-  const canAnalyze = group === "not_requested" || group === "failed";
+  const canAnalyze = useModel && (group === "not_requested" || group === "failed");
   const message =
     {
       not_requested: "這個版本尚未分析。",
       pending: "正在分析這個版本…",
       failed: "分析暫時失敗，可以重試。",
       unclassified: "這篇日記目前沒有可採用的情緒標籤。",
-    }[group] ?? (useModel ? "這是目前日記版本的模型結果。" : "此標籤為目前日記版本的示範結果。");
+    }[group] ?? "這是目前日記版本的模型結果。";
   const caption = browserModel
     ? "在這台裝置執行 MacBERT。首次分析需下載約 120 MB 的模型和執行檔。"
     : useModel
       ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
-      : "試閱以簡單的情緒詞規則示範分析流程，情緒標籤可供回顧與就診討論。";
-  const analyzeLabel = group === "failed" ? "重試分析" : useModel ? "開始模型分析" : "開始示範分析";
+      : "此環境尚未啟用模型分析。";
+  const analyzeLabel = group === "failed" ? "重試分析" : "開始模型分析";
 
   return `<a class="back" data-nav href="${link()}">返回日記列表</a>
     ${
       edit
         ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link)
         : `
-      <header class="page-heading"><h1>${e(entry.title || "未命名日記")}</h1><p>${timeTag(entry.entry_date)}${entry.sample ? " · 示例日記" : ""}</p></header>
+      <header class="page-heading"><h1>${e(entry.title || "未命名日記")}</h1><p>${timeTag(entry.entry_date)}</p></header>
       <div class="detail-grid">
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>
           <p class="entry-body">${e(entry.body)}</p>
