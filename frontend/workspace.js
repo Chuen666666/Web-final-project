@@ -1,5 +1,5 @@
 import { createDiaryApi, isModelEmotion, readFilters, summarizeGroups } from "./diary.js";
-import { renderEntry, renderHome, renderStats } from "./diary-views.js";
+import { renderEntry, renderHome, renderNewDiary, renderStats } from "./diary-views.js";
 import { browserAnalysisEnabled, modelAnalysisEnabled, persistentDiaryEnabled } from "./inference-config.js";
 import { createPersistentDiaryApi } from "./persistent-diary.js";
 import { escapeHtml, historyQuery, route } from "./view-utils.js";
@@ -47,12 +47,14 @@ export function createAccountApi(getToken) {
 export async function renderDiary(api, params, drafts) {
   const view = params.get("view");
   const link = (page) => escapeHtml(route(page));
+  const historyLink = (page) => link({ ...historyQuery(params), ...page });
+  if (view === "new") return renderNewDiary(historyLink, drafts);
   if (view === "entry" || view === "edit") {
     const entry = await api.get(params.get("id"));
     return renderEntry(
       entry,
       view === "edit",
-      (page) => link({ ...historyQuery(params), ...page }),
+      historyLink,
       modelAnalysisEnabled,
       persistentDiaryEnabled,
       browserAnalysisEnabled,
@@ -73,5 +75,5 @@ export async function renderDiary(api, params, drafts) {
   const history = error
     ? { entries: [], summary: await api.summary() }
     : await api.history({ ...filters, after: params.get("after") ?? "" });
-  return renderHome(history, params, error, link, filters, drafts);
+  return renderHome(history, params, error, link, filters);
 }

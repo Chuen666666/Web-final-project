@@ -12,30 +12,32 @@ function heading(title, subtitle) {
   return `<header class="page-heading"><h1>${title}</h1><p>${subtitle}</p></header>`;
 }
 
+function backToHistory(link) {
+  return `<a class="back" data-nav href="${link()}${historyFragment}">返回日記列表</a>`;
+}
+
 function journalForm(entry, link, drafts) {
   const key = entry?.id ?? "new";
   const draft = drafts.get(key);
   const version = entry ? String(entry.version) : undefined;
   const fields = draft && draft.version === version ? draft.values : entry;
-  return `<section class="panel editor" aria-labelledby="editor-title">
-    <div class="panel-heading"><h2 id="editor-title">${entry ? "編輯內容" : "寫一篇日記"}</h2></div>
-    <form data-submit="save" data-draft="${e(key)}" ${entry ? `data-version="${version}"` : ""}>
-      <fieldset class="journal-fields" aria-labelledby="editor-title">
+  return `<form class="panel editor" aria-label="${entry ? "編輯日記" : "撰寫新日記"}" data-submit="save" data-draft="${e(key)}" ${entry ? `data-version="${version}"` : ""}>
+    <fieldset class="journal-fields">
       <div class="editor-fields">
         <label>日記日期<input type="date" name="entry_date" required value="${e(fields?.entry_date ?? today())}"></label>
         <label>標題 <span class="muted">選填</span><input name="title" maxlength="80" placeholder="替這一天留個標題" value="${e(fields?.title)}"></label>
       </div>
       <label class="body-label">日記內容<textarea name="body" required maxlength="5000" rows="7" placeholder="今天發生了什麼？當時有什麼感受？">\n${e(fields?.body)}</textarea></label>
-      </fieldset>
-      <p class="form-error" role="alert" hidden></p>
-      <div class="form-actions"><button class="primary">儲存日記</button>${entry ? `<a data-nav data-discard-draft href="${link({ view: "entry", id: entry.id })}">取消</a>` : ""}</div>
-    </form>
-  </section>`;
+    </fieldset>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-actions"><button class="primary">儲存日記</button>${entry ? `<a data-nav data-discard-draft href="${link({ view: "entry", id: entry.id })}">取消</a>` : ""}</div>
+  </form>`;
 }
 
-function bars(summary) {
+function bars(summary, limit = summary.distribution.length) {
   if (!summary.analyzed_count) return '<p class="empty">這段期間還沒有可統計的情緒結果。</p>';
   return `<ul class="bars" role="list">${summary.distribution
+    .slice(0, limit)
     .map(
       ({ id, name, count, ratio }) => `
     <li data-emotion="${e(id)}"><span>${e(name)}</span><div class="track" aria-hidden="true"><span style="width:${ratio * 100}%"></span></div>
@@ -60,18 +62,22 @@ function filters(values, link, { stats = false, labels = [] } = {}) {
   </form>`;
 }
 
-export function renderHome({ entries, summary, after }, values, error, link, conditions, drafts) {
-  return `${heading("我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
-    <div class="home-grid">${journalForm(undefined, link, drafts)}
+export function renderHome({ entries, summary, after }, values, error, link, conditions) {
+  const previewLimit = 3;
+  const historyContext = { ...conditions, after: values.get("after") ?? "" };
+  return `<header class="page-heading dashboard-heading">
+      <h1>我的日記</h1>
+      <a class="primary action-link" data-nav href="${link({ view: "new", ...historyContext })}">撰寫新日記</a>
+    </header>
+    <div class="dashboard-grid">
       <section class="panel snapshot" aria-labelledby="snapshot-title">
         <div class="panel-heading"><h2 id="snapshot-title">情緒概覽</h2><a data-nav href="${link({ view: "stats" })}">查看統計</a></div>
         <p class="coverage"><strong>${summary.analyzed_count}</strong><span> / ${summary.total_diaries} 篇有情緒結果</span></p>
-        ${bars(summary)}
-        <p class="caption">以有有效情緒結果的日記為分母。</p>
+        ${bars(summary, previewLimit)}
+        ${summary.distribution.length > previewLimit ? `<p class="caption">顯示篇數最多的 ${previewLimit} 種情緒。</p>` : ""}
       </section>
-    </div>
     <section class="panel history" id="diary-history" tabindex="-1" aria-labelledby="history-title">
-      <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">本頁 ${entries.length} 篇</span></div>
+      <div class="panel-heading"><h2 id="history-title">日記列表</h2><span class="caption">本頁 ${entries.length} 篇</span></div>
       ${filters(values, link, { labels: summary.distribution })}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
       ${
@@ -79,13 +85,13 @@ export function renderHome({ entries, summary, after }, values, error, link, con
           ? `<ul class="entries" role="list">${entries
               .map(
                 (entry) => `
-        <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id, ...conditions, after: values.get("after") ?? "" })}">
+        <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id, ...historyContext })}">
           <div class="entry-copy"><h3>${e(entry.title || "未命名日記")}</h3><p>${e(entry.body.slice(0, 110))}</p></div>
           <div class="entry-meta">${badge(entry)}${timeTag(entry.entry_date)}</div>
         </a></li>`,
               )
               .join("")}</ul>`
-          : `<p class="empty padded">${hasFilters(values) || values.get("after") ? "本頁沒有符合條件的日記。" : "還沒有日記。可以從上方寫下第一篇。"}</p>`
+          : `<p class="empty padded">${hasFilters(values) || values.get("after") ? "本頁沒有符合條件的日記。" : "還沒有日記。點「撰寫新日記」開始記錄。"}</p>`
       }
       ${
         after || values.get("after")
@@ -95,7 +101,14 @@ export function renderHome({ entries, summary, after }, values, error, link, con
       </nav>`
           : ""
       }
-    </section>`;
+    </section>
+    </div>`;
+}
+
+export function renderNewDiary(link, drafts) {
+  return `${backToHistory(link)}
+    <header class="page-heading"><h1>撰寫新日記</h1></header>
+    ${journalForm(undefined, link, drafts)}`;
 }
 
 export function renderStats(summary, values, error, link) {
@@ -116,7 +129,7 @@ export function renderStats(summary, values, error, link) {
 }
 
 export function renderEntry(entry, edit, link, useModel, persistent, browserModel, drafts) {
-  const back = `<a class="back" data-nav href="${link()}${historyFragment}">返回日記列表</a>`;
+  const back = backToHistory(link);
   if (!entry)
     return (
       heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。") +
