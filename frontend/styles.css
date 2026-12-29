@@ -346,6 +346,12 @@ main:focus {
 .editor form {
   margin-top: 1.15rem;
 }
+.journal-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .editor-fields {
   display: grid;
   grid-template-columns: minmax(8.4rem, 1fr) minmax(0, 1.6fr);
@@ -482,6 +488,7 @@ button {
 }
 .history {
   margin-top: 1.2rem;
+  scroll-margin-top: 1rem;
 }
 .history > .panel-heading,
 .stats > .panel-heading {
@@ -603,6 +610,13 @@ button {
 }
 .detail-grid {
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-areas: "content analysis";
+}
+.detail {
+  grid-area: content;
+}
+.detail-analysis {
+  grid-area: analysis;
 }
 .entry-body {
   margin: 1rem 0;
@@ -655,6 +669,9 @@ footer {
   .home-grid,
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-grid {
+    grid-template-areas: "analysis" "content";
   }
 }
 @media (max-width: 39rem) {

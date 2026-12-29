@@ -15,6 +15,12 @@ export function route(params = {}) {
   return "?" + new URLSearchParams(values);
 }
 
+export const historyFragment = "#diary-history";
+
+export function historyQuery(values) {
+  return Object.fromEntries(["from", "to", "emotion", "after"].map((key) => [key, values.get(key) ?? ""]));
+}
+
 const dateFormatter = new Intl.DateTimeFormat("zh-TW", {
   dateStyle: "medium",
   timeZone: "Asia/Taipei",

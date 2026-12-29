@@ -1,5 +1,5 @@
 import { emotionLabel, groupOf, statuses, today } from "./diary.js";
-import { escapeHtml as e, selectOptions, timeTag } from "./view-utils.js";
+import { escapeHtml as e, historyFragment, selectOptions, timeTag } from "./view-utils.js";
 
 const percent = new Intl.NumberFormat("zh-TW", { style: "percent", maximumFractionDigits: 1 });
 
@@ -12,17 +12,23 @@ function heading(title, subtitle) {
   return `<header class="page-heading"><h1>${title}</h1><p>${subtitle}</p></header>`;
 }
 
-function journalForm(entry, link) {
+function journalForm(entry, link, drafts) {
+  const key = entry?.id ?? "new";
+  const draft = drafts.get(key);
+  const version = entry ? String(entry.version) : undefined;
+  const fields = draft && draft.version === version ? draft.values : entry;
   return `<section class="panel editor" aria-labelledby="editor-title">
     <div class="panel-heading"><h2 id="editor-title">${entry ? "編輯內容" : "寫一篇日記"}</h2></div>
-    <form data-submit="save" ${entry ? `data-version="${entry.version}"` : ""}>
+    <form data-submit="save" data-draft="${e(key)}" ${entry ? `data-version="${version}"` : ""}>
+      <fieldset class="journal-fields" aria-labelledby="editor-title">
       <div class="editor-fields">
-        <label>日記日期<input type="date" name="entry_date" required value="${e(entry?.entry_date ?? today())}"></label>
-        <label>標題 <span class="muted">選填</span><input name="title" maxlength="80" placeholder="替這一天留個標題" value="${e(entry?.title)}"></label>
+        <label>日記日期<input type="date" name="entry_date" required value="${e(fields?.entry_date ?? today())}"></label>
+        <label>標題 <span class="muted">選填</span><input name="title" maxlength="80" placeholder="替這一天留個標題" value="${e(fields?.title)}"></label>
       </div>
-      <label class="body-label">日記內容<textarea name="body" required maxlength="5000" rows="7" placeholder="今天發生了什麼？當時有什麼感受？">${e(entry?.body)}</textarea></label>
+      <label class="body-label">日記內容<textarea name="body" required maxlength="5000" rows="7" placeholder="今天發生了什麼？當時有什麼感受？">\n${e(fields?.body)}</textarea></label>
+      </fieldset>
       <p class="form-error" role="alert" hidden></p>
-      <div class="form-actions"><button class="primary">儲存日記</button>${entry ? `<a data-nav href="${link({ view: "entry", id: entry.id })}">取消</a>` : ""}</div>
+      <div class="form-actions"><button class="primary">儲存日記</button>${entry ? `<a data-nav data-discard-draft href="${link({ view: "entry", id: entry.id })}">取消</a>` : ""}</div>
     </form>
   </section>`;
 }
@@ -49,14 +55,14 @@ function filters(values, link, { stats = false, labels = [] } = {}) {
     <label>結束日期<input type="date" name="to" value="${e(values.get("to"))}"></label>
     ${stats ? "" : `<div class="emotion-filter"><label for="emotion-filter">情緒</label><select id="emotion-filter" name="emotion">${selectOptions(options, values.get("emotion"), "全部情緒")}</select></div>`}
     <button class="secondary">套用${stats ? "期間" : "篩選"}</button>
-    ${hasFilters(values) ? `<a data-nav href="${link(stats ? { view: "stats" } : {})}">清除</a>` : ""}
+    ${hasFilters(values) ? `<a data-nav href="${link(stats ? { view: "stats" } : {})}${stats ? "" : historyFragment}">清除</a>` : ""}
     <p class="form-error" role="alert" hidden></p>
   </form>`;
 }
 
-export function renderHome({ entries, summary, after }, values, error, link, conditions) {
+export function renderHome({ entries, summary, after }, values, error, link, conditions, drafts) {
   return `${heading("我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
-    <div class="home-grid">${journalForm(undefined, link)}
+    <div class="home-grid">${journalForm(undefined, link, drafts)}
       <section class="panel snapshot" aria-labelledby="snapshot-title">
         <div class="panel-heading"><h2 id="snapshot-title">情緒概覽</h2><a data-nav href="${link({ view: "stats" })}">查看統計</a></div>
         <p class="coverage"><strong>${summary.analyzed_count}</strong><span> / ${summary.total_diaries} 篇有情緒結果</span></p>
@@ -64,7 +70,7 @@ export function renderHome({ entries, summary, after }, values, error, link, con
         <p class="caption">以有有效情緒結果的日記為分母。</p>
       </section>
     </div>
-    <section class="panel history" aria-labelledby="history-title">
+    <section class="panel history" id="diary-history" tabindex="-1" aria-labelledby="history-title">
       <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">本頁 ${entries.length} 篇</span></div>
       ${filters(values, link, { labels: summary.distribution })}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
@@ -73,7 +79,7 @@ export function renderHome({ entries, summary, after }, values, error, link, con
           ? `<ul class="entries" role="list">${entries
               .map(
                 (entry) => `
-        <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id })}">
+        <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id, ...conditions, after: values.get("after") ?? "" })}">
           <div class="entry-copy"><h3>${e(entry.title || "未命名日記")}</h3><p>${e(entry.body.slice(0, 110))}</p></div>
           <div class="entry-meta">${badge(entry)}${timeTag(entry.entry_date)}</div>
         </a></li>`,
@@ -84,8 +90,8 @@ export function renderHome({ entries, summary, after }, values, error, link, con
       ${
         after || values.get("after")
           ? `<nav class="history-pages" aria-label="日記分頁">
-        ${values.get("after") ? `<a data-nav href="${link(conditions)}">回到最新日記</a>` : ""}
-        ${after ? `<a data-nav href="${link({ ...conditions, after })}">較早的日記</a>` : ""}
+        ${values.get("after") ? `<a data-nav href="${link(conditions)}${historyFragment}">回到最新日記</a>` : ""}
+        ${after ? `<a data-nav href="${link({ ...conditions, after })}${historyFragment}">較早的日記</a>` : ""}
       </nav>`
           : ""
       }
@@ -109,9 +115,13 @@ export function renderStats(summary, values, error, link) {
     </section>`;
 }
 
-export function renderEntry(entry, edit, link, useModel, persistent = false, browserModel = false) {
+export function renderEntry(entry, edit, link, useModel, persistent, browserModel, drafts) {
+  const back = `<a class="back" data-nav href="${link()}${historyFragment}">返回日記列表</a>`;
   if (!entry)
-    return `${heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。")}<a data-nav href="${link()}">返回日記列表</a>`;
+    return (
+      heading("找不到這篇日記", persistent ? "請從日記列表選擇要開啟的日記。" : "試閱日記的異動在重新整理後會清除。") +
+      back
+    );
   const group = groupOf(entry);
   const canAnalyze = useModel && (group === "not_requested" || group === "failed");
   const message =
@@ -121,31 +131,31 @@ export function renderEntry(entry, edit, link, useModel, persistent = false, bro
       failed: "分析暫時失敗，可以重試。",
       unclassified: "這篇日記目前沒有可採用的情緒標籤。",
     }[group] ?? "這是目前日記版本的模型結果。";
-  const caption = browserModel
-    ? "第一次按下「開始模型分析」時，瀏覽器會自動下載約 94 MB。快取有效時，之後可直接使用。"
-    : useModel
-      ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
-      : "此環境尚未啟用模型分析。";
+  const caption = !useModel
+    ? "此環境尚未啟用模型分析。"
+    : canAnalyze && browserModel
+      ? "第一次按下「開始模型分析」時，瀏覽器會自動下載約 94 MB。快取有效時，之後可直接使用。"
+      : "";
   const analyzeLabel = group === "failed" ? "重試分析" : "開始模型分析";
 
-  return `<a class="back" data-nav href="${link()}">返回日記列表</a>
+  return `${back}
     ${
       edit
-        ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link)
+        ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link, drafts)
         : `
       <header class="page-heading"><h1>${e(entry.title || "未命名日記")}</h1><p>${timeTag(entry.entry_date)}</p></header>
       <div class="detail-grid">
+        <section class="panel detail-analysis" aria-labelledby="analysis-title">
+          <div class="panel-heading"><h2 id="analysis-title">情緒結果</h2>${badge(entry)}</div>
+          <p role="status">${message}</p>
+          ${caption ? `<p class="caption">${caption}</p>` : ""}
+          ${canAnalyze ? `<button class="primary" data-action="analyze" data-version="${entry.version}">${analyzeLabel}</button>` : ""}
+        </section>
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>
           <p class="entry-body">${e(entry.body)}</p>
           <details class="delete"><summary>刪除日記</summary><p>${persistent ? "這篇日記和情緒結果將從帳號移除。" : "刪除後，這篇日記和分析會從本次試閱移除。"}</p>
             <button class="secondary" data-action="delete" data-version="${entry.version}">確認刪除</button></details>
         </article>
-        <section class="panel detail-analysis" aria-labelledby="analysis-title">
-          <div class="panel-heading"><h2 id="analysis-title">情緒結果</h2>${badge(entry)}</div>
-          <p role="status">${message}</p>
-          <p class="caption">${caption}</p>
-          ${canAnalyze ? `<button class="primary" data-action="analyze" data-version="${entry.version}">${analyzeLabel}</button>` : ""}
-        </section>
       </div><p class="form-error" role="alert" hidden></p>`
     }`;
 }
