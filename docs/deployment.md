@@ -16,7 +16,7 @@ npx wrangler deploy
 
 正式站由同一個 Worker 提供畫面、登入後的日記 API 和瀏覽器模型檔案。Cloudflare D1 在 APAC 區域保存帳號日記。ONNX Runtime Web 在使用者裝置執行公開 MacBERT 的量化版，分析時只將情緒結果傳回 API。原始日記仍透過登入 API 保存。
 
-訪客只需載入公開說明與登入介面。登入後才載入日記工作區。第一次按「開始模型分析」時，同源 Web Worker 會自動下載約 94 MB 的模型、WASM 和分詞器。版本化資產允許瀏覽器保留快取最多一年。清除快取、換裝置或換資產版本後，瀏覽器會在下一次分析時再下載。
+訪客只需載入公開說明與登入介面。登入後才載入日記工作區。第一次按「開始模型分析」時，同源 Web Worker 會自動下載約 94 MB 的模型、WASM 和分詞器。大型模型權重保存在網站的 Cache API，其他版本化資產的 HTTP 快取期限設為一年。清除網站資料、瀏覽器回收快取、換裝置或換資產版本後，瀏覽器會在下一次分析時再下載。
 
 ```sh
 npx wrangler d1 migrations apply DIARIES --remote

@@ -12,17 +12,32 @@ async function fetchFile(name) {
   return response;
 }
 
+async function loadWeights() {
+  const name = "vad-macbert-q8.onnx";
+  const url = new URL(modelAssets + name, self.location.origin).href;
+  const cache = await self.caches?.open("diary-model-weights").catch(() => null);
+  const saved = await cache?.match(url).catch(() => null);
+  const response = saved ?? (await fetchFile(name));
+  const writing = saved ? undefined : cache?.put(url, response.clone()).catch(() => {});
+  const weights = await response.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", weights);
+  const checksum = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  await writing;
+  if (checksum !== modelSha256) {
+    await cache?.delete(url).catch(() => {});
+    throw new Error("Model checksum did not match");
+  }
+  return weights;
+}
+
 async function loadModel() {
   const [ort, { Tokenizer }, config, tokenizerFile, weights] = await Promise.all([
     import(modelAssets + "ort.wasm.min.mjs"),
     import(modelAssets + "tokenizers.min.mjs"),
     fetchFile("tokenizer_config.json").then((response) => response.json()),
     fetchFile("tokenizer.json").then((response) => response.json()),
-    fetchFile("vad-macbert-q8.onnx").then((response) => response.arrayBuffer()),
+    loadWeights(),
   ]);
-  const digest = await crypto.subtle.digest("SHA-256", weights);
-  const checksum = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  if (checksum !== modelSha256) throw new Error("Model checksum did not match");
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = self.location.origin + modelAssets;
   const session = await ort.InferenceSession.create(weights, { executionProviders: ["wasm"] });
