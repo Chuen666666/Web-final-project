@@ -16,14 +16,14 @@ npx wrangler deploy
 
 正式站由同一個 Worker 提供畫面、登入後的日記 API 和瀏覽器模型檔案。Cloudflare D1 在 APAC 區域保存帳號日記。ONNX Runtime Web 在使用者裝置執行公開 MacBERT 的量化版，分析時只將情緒結果傳回 API。原始日記仍透過登入 API 保存。
 
-訪客只需載入公開說明與登入介面。登入後才載入日記工作區。第一次按「開始模型分析」時，同源 Web Worker 會自動下載約 94 MB 的模型、WASM 和分詞器。大型模型權重保存在網站的 Cache API，其他版本化資產的 HTTP 快取期限設為一年。清除網站資料、瀏覽器回收快取、換裝置或換資產版本後，瀏覽器會在下一次分析時再下載。
+訪客可使用公開首頁與說明。登入或恢復既有登入後，同源 Web Worker 在背景準備模型，首次需約 94 MB 的權重、WASM 和分詞器。大型權重使用 Cache API，每次載入都驗證 SHA-256。權重準備成功且與正式模型清單相符時，Worker 清除同一網站模型快取裡的舊 ONNX 權重。其他版本化執行檔仍使用瀏覽器 HTTP 快取。清除網站資料或更換裝置之後，瀏覽器會在下次登入時再次準備模型。
 
 ```sh
 npx wrangler d1 migrations apply DIARIES --remote
 npx wrangler deploy
 ```
 
-部署前確認[瀏覽器資產發行版](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-browser-q8-2)的資產齊全。v2 將 ONNX 和 WASM 以 gzip 傳輸，瀏覽器解壓後會驗證 ONNX 的 SHA-256，並使用與 v1 相同的權重。更新權重時另發版本，同步更新 [模型版本資料](../frontend/model-metadata.js) 的版本與雜湊。基本驗收為登入後建立合成測試日記、完成分析、重新整理後確認文章及結果仍在，再刪除該筆測試日記。
+部署前確認[瀏覽器資產發行版](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-browser-q8-2)的資產齊全。資產發行版 v2 將 ONNX 和 WASM 以 gzip 傳輸。更新權重時另發資產版，同步更新[模型版本資料](../frontend/model-metadata.js)的版本與雜湊。權重或產品推論方式有變動時提升世代。驗收時登入並確認模型準備狀態，建立合成日記等待自動分析，再測同代重判、全選舊代及失敗時保留結果。
 
 Python 同源推論仍可用於[本機模型試閱](../README.md#在本機從前端跑模型)。
 

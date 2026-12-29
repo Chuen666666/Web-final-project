@@ -5,7 +5,7 @@ from http.server import ThreadingHTTPServer
 from threading import Lock, Thread
 from unittest.mock import Mock, patch
 
-from backend.analysis_server import AnalysisHandler
+from backend.analysis_server import AnalysisHandler, summarize_analysis
 
 
 def test_analysis_endpoint_requires_authentication_and_returns_only_summary():
@@ -43,9 +43,28 @@ def test_analysis_endpoint_requires_authentication_and_returns_only_summary():
                 assert payload['emotion_id'] == 'vad-0-1'
                 assert payload['emotion_name'] == '焦慮'
                 assert payload['taxonomy_version'] == 'mood-meter-1'
-                assert set(payload) == {'emotion_id', 'emotion_name', 'model_version', 'taxonomy_version'}
+                assert set(payload) == {
+                    'emotion_id',
+                    'emotion_name',
+                    'model_version',
+                    'taxonomy_version',
+                    'model_generation',
+                }
+                assert payload['model_generation'] == 2
                 analyzer.analyze.assert_called_once_with('synthetic test text', article_id='request')
         finally:
             connection.close()
             server.shutdown()
             thread.join()
+
+
+def test_title_only_contributes_a_small_part_of_the_diary_score():
+    def result(valence, arousal, label):
+        return {'aggregation': {'article': {'valence': valence, 'arousal': arousal, 'mood': label}}}
+
+    body = result(3.9, 3.35, {'emotion': '開心', 'row': 1, 'column': 3})
+    title = result(1.0, 3.35, {'emotion': '煩躁', 'row': 1, 'column': 0})
+    analyzer = Mock()
+    analyzer.analyze.side_effect = [body, title, body]
+    assert summarize_analysis(analyzer, '期待的活動終於成行。', '一點煩躁')['emotion_id'] == 'vad-1-2'
+    assert summarize_analysis(analyzer, '期待的活動終於成行。', '')['emotion_id'] == 'vad-1-3'

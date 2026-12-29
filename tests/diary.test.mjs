@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createDiaryApi, groupOf, readFilters, summarizeDiaries } from "../frontend/diary.js";
+import { blendTitleScore } from "../frontend/model-metadata.js";
 
 const now = () => new Date("2026-12-10T04:00:00Z");
 const newApi = (analyzeText) => createDiaryApi({ now, makeId: () => "created", analyzeText });
@@ -20,6 +21,29 @@ test("analysis requires a configured model", async () => {
   const { id, version } = await api.create(payload);
   await assert.rejects(api.analyze(id, version), /尚未啟用模型分析/);
   assert.equal(groupOf(await api.get(id)), "not_requested");
+});
+
+test("the title adds only 15 percent to the score", () => {
+  assert.equal(blendTitleScore(4, undefined), 4);
+  assert.equal(blendTitleScore(4, 0), 3.4);
+});
+
+test("manual reanalysis of an existing diary leaves its result intact on failure", async () => {
+  let attempts = 0;
+  const api = newApi(async (body, title) => {
+    assert.equal(body, payload.body);
+    assert.equal(title, "心情");
+    if (++attempts === 2) throw new Error("model offline");
+    return { emotion_id: attempts === 1 ? "neutral" : "vad-2-2", model_generation: 2 };
+  });
+  const { id, version } = await api.create({ ...payload, title: "心情" });
+  await api.analyze(id, version);
+  await api.analyze(id, version);
+  assert.equal(attempts, 1);
+  await assert.rejects(api.analyze(id, version, { replace: true }), /model offline/);
+  assert.equal(groupOf(await api.get(id)), "neutral");
+  await api.analyze(id, version, { replace: true });
+  assert.equal(groupOf(await api.get(id)), "vad-2-2");
 });
 
 test("model labels reach filters and statistics", async () => {

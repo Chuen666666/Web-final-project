@@ -32,7 +32,9 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 未登入時，首頁介紹日記、情緒分析與回顧功能。點「查看使用說明」可查閱操作步驟、分析規格、統計方式與資料保存資訊。點右上角的「登入」並完成 Google 驗證後，即可開啟「我的日記」。情緒統計和使用說明可從導覽列開啟。登出會回到公開首頁。
 
-正式站登入後會把私人日記和分析結果保存到帳號。第一次在日記詳情點「開始模型分析」，瀏覽器會自動下載約 94 MB 並在裝置內執行。登入不會觸發模型下載。模型儲存在瀏覽器的網站快取，重新開頁也可重用，實際保留時間由瀏覽器管理。正式站執行的是公開 `Pectics/vad-macbert` 的 ONNX INT8 版本。日記列表每頁載入最多 25 則摘要，開啟單篇才取得全文，統計由資料庫彙總。[部署與模型下載說明](docs/deployment.md)
+正式站登入後在背景準備裝置上的 MacBERT 模型，首次下載約 94 MB。瀏覽器重用已驗證權重，並在正式版本準備好後清除網站快取裡的舊 ONNX 權重。新日記或編輯後的新版會在儲存成功時自動分析。第 2 代沿用公開 `Pectics/vad-macbert` 的 ONNX INT8 權重，內文占 85%、標題占 15%，沒有可用標題時使用完整的內文分數。日記列表每頁載入最多 25 則摘要，統計由資料庫彙總。[部署與模型下載說明](docs/deployment.md)
+
+日記會顯示上次分析的模型世代。每篇可在詳情隨時重新分析，也可在列表勾選多篇。「全選舊模型結果」涵蓋所有分頁。既有結果會保留到新分析成功。
 
 團隊可用自己的 VAD 標註資料執行微調並匯出 ONNX。請參考[訓練與匯出步驟](docs/model.md#自行微調與匯出)。
 
@@ -190,7 +192,7 @@ python -m pip install -r requirements-ml.txt
 python -m backend.analysis_server
 ```
 
-開啟 [本機模型試閱](http://localhost:8000/)。Firebase 的 Authorized domains 須包含 `localhost` 才能在這個網址使用 Google 登入。登入後儲存一篇日記，再點「開始模型分析」。推論服務在本機執行，結果會用於這個分頁的日記篩選與情緒統計。本機日記暫存在分頁，重新整理後清除。模型來源、限制和 API 欄位見[模型說明](docs/model.md)及 [API 文件](docs/api.md)。
+開啟 [本機模型試閱](http://localhost:8000/)。Firebase 的 Authorized domains 須包含 `localhost` 才能在這個網址使用 Google 登入。登入後儲存一篇日記，會由本機服務自動分析，結果可用於這個分頁的篩選與統計。本機日記暫存在分頁，重新整理後清除。模型來源、限制和 API 欄位見[模型說明](docs/model.md)及 [API 文件](docs/api.md)。
 
 ## 協作文件
 
