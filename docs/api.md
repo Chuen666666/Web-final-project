@@ -4,9 +4,9 @@
 
 ## 與本機分析器的銜接
 
-[本機試閱](../README.md#在本機從前端跑模型)在同一個來源提供 `POST /api/v1/analysis`。前端傳送 `Authorization: Bearer <Firebase ID token>` 與 JSON 本文 `{"body":"日記文字"}`，最多 5,000 字元。此端點不儲存日記。
+[本機試閱](../README.md#在本機從前端跑模型)在同一個來源提供 `POST /api/v1/analysis`。前端傳送 `Authorization: Bearer <Firebase ID token>` 與 JSON 本文 `{"body":"日記文字","title":"選填標題"}`，內文最多 5,000 字，標題最多 80 字。此端點不儲存日記。
 
-成功回應包含 `emotion_id`、`emotion_name`、`model_version` 及 `taxonomy_version`。中性的識別碼是 `neutral`，Mood Meter 的格子用 `vad-<row>-<column>`，列欄從 0 起算。回應設定為禁止快取。前端將回應綁定發送推論時的日記版本，期間統計每篇日記至多計一次。
+成功回應包含 `emotion_id`、`emotion_name`、`model_version`、`model_generation` 及 `taxonomy_version`。中性的識別碼是 `neutral`，Mood Meter 的格子用 `vad-<row>-<column>`，列欄從 0 起算。回應設定為禁止快取。前端將回應綁定發送推論時的日記版本，期間統計每篇日記至多計一次。
 
 錯誤回應包含 `code`。無效請求回傳 400，缺少或無效的登入憑證回傳 401，超出請求大小回傳 413，推論失敗與驗證服務暫時無法連線分別回傳 500 和 503。
 
@@ -21,7 +21,8 @@
 | `GET /api/v1/diaries/{id}` | 取得本人的日記內容、目前版本和分析結果 |
 | `PATCH /api/v1/diaries/{id}` | 修改日記並建立新版本 |
 | `DELETE /api/v1/diaries/{id}` | 移除日記及對應分析在產品中的可見性 |
-| `POST /api/v1/diaries/{id}/analyses` | 儲存瀏覽器分析結果 `{version, emotion_id}` 或失敗狀態 `{version, failed: true}` |
+| `GET /api/v1/diaries/older-analyses` | 回傳目前帳號已使用舊世代分析的日記 ID、日記版本與下一頁游標 `after` |
+| `POST /api/v1/diaries/{id}/analyses` | 儲存瀏覽器結果 `{version, emotion_id, model_version, taxonomy_version, model_generation}`，或用 `{version, failed: true}` 記錄尚未成功的分析 |
 
 ## 請求與狀態
 
@@ -29,7 +30,7 @@
 - 建立與修改以 JSON 傳送 `entry_date`、`body` 和可選的 `title`，修改和刪除也需傳送目前的 `version`。版本衝突回傳 409。
 - 網站的日記列表每篇只傳前 110 個字元。開啟日記或編輯時才請求完整內文。`history` 依日記日期、建立時間與識別碼降冪排序，下一頁沿用回應提供的游標。整體情緒概覽涵蓋登入帳號全部日記。
 - 瀏覽器在裝置內分析，伺服器驗證情緒標籤並套用模型與標籤集版本。分析中是分頁內的暫時狀態，失敗後可重試。
-- 已成功的日記版本沿用先前結果。儲存新版會清除舊版情緒，舊版請求無法覆寫新版。
+- 儲存新日記或修訂版後會自動分析。已成功的結果可用 `previous_analysis_id` 明確要求重判，舊資料尚未有分析 ID 時傳 `null`。伺服器同時核對日記版本和上次結果 ID，置換成功時才寫入新世代。模型與日記版本不符或結果已被其他分頁更新時回傳 409。
 
 ## 情緒比例口徑
 

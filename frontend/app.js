@@ -2,11 +2,12 @@ import { createGoogleAuth, googleProfile, loginMessage } from "./google-auth.js"
 import { historyFragment, historyQuery, route } from "./view-utils.js";
 
 const main = document.querySelector("main");
+const introduction = document.querySelector("#introduction");
 const guide = document.querySelector("#guide");
-const guideSignIn = document.querySelector("#guide-sign-in");
-const guideError = document.querySelector("#guide-error");
 const diaryContent = document.querySelector("#diary-content");
 const diaryNotice = document.querySelector("#diary-notice");
+const modelNotice = document.querySelector("#model-notice");
+const batchNotice = document.querySelector("#batch-notice");
 const announcement = document.querySelector("#announcement");
 const navigation = document.querySelector("#diary-nav");
 const account = document.querySelector("#account");
@@ -15,6 +16,11 @@ const accountPanel = document.querySelector("#account-panel");
 const accountPhoto = document.querySelector("#account-photo");
 const accountError = document.querySelector("#account-error");
 const drafts = new Map();
+const selection = new Map();
+let selectingOlder = false;
+let batchJob;
+let modelMessage = "";
+let batchMessage = "";
 let accountApi;
 let workspace;
 let visibleApi;
@@ -38,7 +44,7 @@ function renderProfile() {
   const profile = currentUser ? googleProfile(currentUser) : null;
   document.querySelector("#account-name").textContent = profile?.name ?? "";
   document.querySelector("#account-label").hidden = Boolean(profile);
-  accountTrigger.setAttribute("aria-label", profile ? `帳號選單：${profile.name}` : "使用 Google 帳號登入");
+  accountTrigger.setAttribute("aria-label", profile ? `帳號選單：${profile.name}` : "登入");
   if (profile) {
     accountTrigger.setAttribute("aria-controls", "account-panel");
     accountTrigger.setAttribute("aria-expanded", String(!accountPanel.hidden));
@@ -64,6 +70,99 @@ function focusDestination() {
   }
 }
 
+function updateAnalysisControls() {
+  if (modelNotice.textContent !== modelMessage) modelNotice.textContent = modelMessage;
+  modelNotice.hidden = !visibleApi || !modelMessage;
+  if (batchNotice.textContent !== batchMessage) batchNotice.textContent = batchMessage;
+  batchNotice.hidden = !visibleApi || !batchMessage;
+  const locked = Boolean(batchJob || selectingOlder);
+  for (const input of diaryContent.querySelectorAll("[data-select-diary]")) {
+    input.checked = selection.get(input.dataset.selectDiary) === Number(input.dataset.version);
+    input.disabled = locked;
+  }
+  for (const button of diaryContent.querySelectorAll(".analysis-tools button")) {
+    button.disabled = locked || (button.dataset.action !== "select-older" && !selection.size);
+  }
+  const count = diaryContent.querySelector("#selection-count");
+  if (count) count.textContent = `已選 ${selection.size} 篇`;
+}
+
+function isViewingEntry(api, id) {
+  const params = currentParams();
+  return visibleApi === api && params.get("view") === "entry" && params.get("id") === id;
+}
+
+async function refreshAfterAnalysis(api, id, job) {
+  let problem;
+  try {
+    await job;
+    if (api === accountApi) {
+      modelMessage = "";
+      updateAnalysisControls();
+    }
+  } catch (error) {
+    problem = error;
+  }
+  if (!isViewingEntry(api, id)) return;
+  await render();
+  if (problem && isViewingEntry(api, id)) showError(diaryContent, problem);
+}
+
+async function handleBulkAnalysis(action, api) {
+  if (batchJob || selectingOlder) return;
+  if (action === "clear-selection") {
+    selection.clear();
+    batchMessage = "";
+    updateAnalysisControls();
+    return;
+  }
+  if (action === "select-older") {
+    selectingOlder = true;
+    batchMessage = "正在尋找舊世代的分析結果…";
+    updateAnalysisControls();
+    try {
+      const entries = await api.olderAnalyses();
+      if (api !== accountApi) return;
+      for (const { id, version } of entries) selection.set(id, version);
+      batchMessage = entries.length
+        ? `已選取 ${entries.length} 篇舊世代日記，包含其他分頁。`
+        : "目前沒有舊世代的分析結果。";
+    } catch (error) {
+      if (api === accountApi) batchMessage = error.message;
+    } finally {
+      if (api === accountApi) {
+        selectingOlder = false;
+        updateAnalysisControls();
+      }
+    }
+    return;
+  }
+  const entries = [...selection];
+  if (!entries.length) return;
+  const job = { completed: 0, failed: 0 };
+  batchJob = job;
+  for (const [id, version] of entries) {
+    if (api !== accountApi) return;
+    batchMessage = `正在重新分析第 ${job.completed + job.failed + 1} / ${entries.length} 篇日記…`;
+    updateAnalysisControls();
+    try {
+      const result = await api.analyze(id, version, { replace: true });
+      if (api !== accountApi) return;
+      if (result.analysis.status === "failed") throw new Error("Analysis failed");
+      modelMessage = "";
+      selection.delete(id);
+      job.completed++;
+    } catch {
+      job.failed++;
+    }
+  }
+  if (api !== accountApi) return;
+  batchJob = undefined;
+  batchMessage = `已重新分析 ${job.completed} 篇。${job.failed ? `另外 ${job.failed} 篇未完成，仍可重試。` : ""}`;
+  if (api === visibleApi && !currentParams().get("view")) await render();
+  updateAnalysisControls();
+}
+
 async function render({ focus = false } = {}) {
   const id = ++renderId;
   let params = currentParams();
@@ -72,15 +171,16 @@ async function render({ focus = false } = {}) {
     params = currentParams();
   }
   const view = params.get("view");
-  const showGuide = !accountApi || view === "guide";
+  const showGuide = view === "guide";
   const api = showGuide ? undefined : accountApi;
   if (api !== visibleApi) diaryContent.replaceChildren();
   visibleApi = api;
+  introduction.hidden = showGuide || Boolean(api);
   guide.hidden = !showGuide;
-  guideSignIn.hidden = Boolean(currentUser);
-  diaryContent.hidden = showGuide;
-  diaryNotice.hidden = showGuide || workspace.persistentDiaryEnabled;
-  const activeSection = showGuide ? "guide" : view === "stats" ? "stats" : "home";
+  diaryContent.hidden = !api;
+  diaryNotice.hidden = !api || workspace.persistentDiaryEnabled;
+  updateAnalysisControls();
+  const activeSection = showGuide ? "guide" : api && (view === "stats" ? "stats" : "home");
   navigation.querySelectorAll("[data-section]").forEach((item) => {
     const section = item.dataset.section;
     item.hidden = !accountApi && section !== "guide";
@@ -89,7 +189,7 @@ async function render({ focus = false } = {}) {
   });
   main.setAttribute("aria-busy", String(Boolean(api)));
   if (!api) {
-    document.title = "使用說明｜日記與情緒";
+    document.title = showGuide ? "使用說明｜日記與情緒" : "日記與情緒";
     if (focus) main.focus();
     return;
   }
@@ -101,6 +201,7 @@ async function render({ focus = false } = {}) {
   }
   if (id !== renderId) return;
   diaryContent.innerHTML = html;
+  updateAnalysisControls();
   main.setAttribute("aria-busy", "false");
   document.title = (diaryContent.querySelector("h1")?.textContent ?? "日記") + "｜日記與情緒";
   if (focus) focusDestination();
@@ -109,7 +210,6 @@ async function render({ focus = false } = {}) {
 function go(url, message) {
   setAccountPanel(false);
   accountError.hidden = true;
-  guideError.hidden = true;
   history.pushState(null, "", url);
   if (location.hash !== historyFragment) scrollTo(0, 0);
   if (message) announcement.textContent = message;
@@ -130,6 +230,11 @@ async function updateUser(user) {
   renderProfile();
   if (previous?.uid === user?.uid) return;
   drafts.clear();
+  selection.clear();
+  selectingOlder = false;
+  batchJob = undefined;
+  modelMessage = "";
+  batchMessage = "";
   setAccountPanel(false);
   accountError.hidden = true;
   accountApi = undefined;
@@ -140,7 +245,24 @@ async function updateUser(user) {
     const module = await import("./workspace.js");
     if (currentUser?.uid !== user.uid) return;
     workspace = module;
-    accountApi = module.createAccountApi(() => accountToken(user));
+    const api = module.createAccountApi(() => accountToken(user));
+    accountApi = api;
+    if (module.browserAnalysisEnabled) {
+      modelMessage = "正在準備情緒分析模型，首次下載約 94 MB。";
+      module.prepareBrowserModel().then(
+        () => {
+          if (api !== accountApi) return;
+          modelMessage = "";
+          updateAnalysisControls();
+        },
+        (error) => {
+          if (api !== accountApi) return;
+          modelMessage =
+            error.code === "model_outdated" ? error.message : "模型暫時無法準備。儲存後會再試，也可以在日記詳情重試。";
+          updateAnalysisControls();
+        },
+      );
+    }
     render({ focus: location.hash === historyFragment });
   } catch {
     if (currentUser?.uid !== user.uid) return;
@@ -174,31 +296,26 @@ accountPhoto.addEventListener("load", () => {
 accountPhoto.addEventListener("error", () => {
   accountPhoto.hidden = true;
 });
-async function signIn(errorTarget) {
+async function signIn() {
   if (accountTrigger.getAttribute("aria-busy") === "true") return;
   accountError.hidden = true;
-  guideError.hidden = true;
   accountTrigger.setAttribute("aria-busy", "true");
-  guideSignIn.disabled = true;
   try {
     const client = await startAuth();
     const { user } = await client.signIn();
     updateUser(user);
     if (currentParams().get("view") === "guide") await go(route());
   } catch (error) {
-    errorTarget.textContent = loginMessage(error);
-    errorTarget.hidden = false;
+    showAccountError(error);
   } finally {
     accountTrigger.removeAttribute("aria-busy");
-    guideSignIn.disabled = false;
   }
 }
 
 accountTrigger.addEventListener("click", () => {
   if (currentUser) setAccountPanel(accountPanel.hidden);
-  else signIn(accountError);
+  else signIn();
 });
-guideSignIn.addEventListener("click", () => signIn(guideError));
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !accountPanel.hidden) {
@@ -235,6 +352,10 @@ document.addEventListener("click", async (event) => {
   }
   const api = visibleApi;
   if (!api) return;
+  if (["select-older", "clear-selection", "reanalyze-selection"].includes(action)) {
+    await handleBulkAnalysis(action, api);
+    return;
+  }
   const entryId = currentParams().get("id");
   const startingLocation = location.search;
   button.disabled = true;
@@ -246,14 +367,8 @@ document.addEventListener("click", async (event) => {
         await go(route(historyQuery(currentParams())) + historyFragment, "已刪除日記。");
       }
     } else if (action === "analyze") {
-      const done = api.analyze(entryId, Number(version));
-      try {
-        await Promise.all([render(), done]);
-      } catch (error) {
-        if (api === visibleApi && location.search === startingLocation) await render();
-        throw error;
-      }
-      if (api === visibleApi && location.search === startingLocation) await render();
+      const job = api.analyze(entryId, Number(version), { replace: true });
+      await Promise.all([render(), refreshAfterAnalysis(api, entryId, job)]);
     }
   } catch (error) {
     if (api === visibleApi && location.search === startingLocation) showError(diaryContent, error);
@@ -270,6 +385,14 @@ function rememberDraft(event) {
 
 main.addEventListener("input", rememberDraft);
 main.addEventListener("change", rememberDraft);
+main.addEventListener("change", (event) => {
+  const input = event.target;
+  const id = input.dataset.selectDiary;
+  if (!id) return;
+  if (input.checked) selection.set(id, Number(input.dataset.version));
+  else selection.delete(id);
+  updateAnalysisControls();
+});
 
 main.addEventListener("submit", async (event) => {
   const form = event.target;
@@ -301,6 +424,9 @@ main.addEventListener("submit", async (event) => {
         ? await api.update(id, Number(form.dataset.version), payload)
         : await api.create(payload);
       if (drafts.get(key) === draftAtSubmit) drafts.delete(key);
+      if (api === accountApi && workspace.modelAnalysisEnabled) {
+        refreshAfterAnalysis(api, entry.id, api.analyze(entry.id, entry.version, { savedEntry: entry }));
+      }
       if (api === visibleApi && form.isConnected && location.search === startingLocation) {
         await go(route({ view: "entry", id: entry.id, ...historyQuery(params) }), "日記已儲存。");
       }
