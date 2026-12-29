@@ -21,9 +21,7 @@ let authClientPromise;
 let currentUser;
 let renderId = 0;
 const currentParams = () => new URLSearchParams(location.search);
-const isDemo = (params = currentParams()) => params.get("mode") === "demo";
-const isGuest = (params) => !accountApi || isDemo(params);
-const workspaceRoute = (params, demo = isGuest()) => route({ mode: demo ? "demo" : "", ...params });
+const workspaceRoute = (params, demo = !accountApi) => route({ mode: demo ? "demo" : "", ...params });
 
 async function accountToken(user) {
   const token = await user.getIdToken();
@@ -76,8 +74,12 @@ function renderProfile() {
 
 async function render({ focus = false } = {}) {
   const id = ++renderId;
-  const params = currentParams();
-  const demo = isGuest(params);
+  let params = currentParams();
+  const demo = !accountApi;
+  if (!demo && params.get("mode") === "demo") {
+    history.replaceState(null, "", "?");
+    params = currentParams();
+  }
   const useModel = modelAnalysisEnabled && !demo;
   const api = demo ? (demoApi ??= createDiaryApi({ includeSamples: true })) : accountApi;
   const link = (page) => escapeHtml(workspaceRoute(page, demo));
@@ -99,11 +101,6 @@ async function render({ focus = false } = {}) {
     if (item.dataset.section === (view === "stats" ? "stats" : "home")) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   });
-  const modeLink = document.querySelector("#mode-link");
-  modeLink.hidden = !currentUser;
-  modeLink.href = workspaceRoute({}, !demo);
-  modeLink.textContent = demo ? "返回帳號日記" : "訪客模式";
-
   let html;
   try {
     if (view === "entry" || view === "edit") {
@@ -160,10 +157,6 @@ function updateUser(user) {
   accountApi = user && (persistentDiaryEnabled
     ? createPersistentDiaryApi(() => accountToken(user), analyzeInBrowser)
     : createDiaryApi({ analyzeText }));
-  if (isDemo()) {
-    document.querySelector("#mode-link").hidden = !user;
-    return;
-  }
   if (previous) history.replaceState(null, "", "?");
   render();
 }
@@ -199,7 +192,6 @@ accountTrigger.addEventListener("click", async () => {
     const client = await startAuth();
     const { user } = await client.signIn();
     updateUser(user);
-    if (isDemo()) await go("?");
   } catch (error) {
     showAccountError(error);
   } finally {
@@ -300,4 +292,4 @@ addEventListener("popstate", () => {
   render({ focus: true });
 });
 render();
-if (!isDemo()) startAuth().catch(() => {});
+startAuth().catch(() => {});
