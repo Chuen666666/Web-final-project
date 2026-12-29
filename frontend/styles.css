@@ -248,13 +248,6 @@ main:focus {
   color: var(--muted);
   margin-top: 0.45rem;
 }
-.guide-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem 2rem;
-}
 .guide-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
