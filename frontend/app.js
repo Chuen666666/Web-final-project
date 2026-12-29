@@ -3,8 +3,6 @@ import { historyFragment, historyQuery, route } from "./view-utils.js";
 
 const main = document.querySelector("main");
 const guide = document.querySelector("#guide");
-const guideSignIn = document.querySelector("#guide-sign-in");
-const guideError = document.querySelector("#guide-error");
 const diaryContent = document.querySelector("#diary-content");
 const diaryNotice = document.querySelector("#diary-notice");
 const announcement = document.querySelector("#announcement");
@@ -38,7 +36,7 @@ function renderProfile() {
   const profile = currentUser ? googleProfile(currentUser) : null;
   document.querySelector("#account-name").textContent = profile?.name ?? "";
   document.querySelector("#account-label").hidden = Boolean(profile);
-  accountTrigger.setAttribute("aria-label", profile ? `帳號選單：${profile.name}` : "使用 Google 帳號登入");
+  accountTrigger.setAttribute("aria-label", profile ? `帳號選單：${profile.name}` : "登入");
   if (profile) {
     accountTrigger.setAttribute("aria-controls", "account-panel");
     accountTrigger.setAttribute("aria-expanded", String(!accountPanel.hidden));
@@ -77,7 +75,6 @@ async function render({ focus = false } = {}) {
   if (api !== visibleApi) diaryContent.replaceChildren();
   visibleApi = api;
   guide.hidden = !showGuide;
-  guideSignIn.hidden = Boolean(currentUser);
   diaryContent.hidden = showGuide;
   diaryNotice.hidden = showGuide || workspace.persistentDiaryEnabled;
   const activeSection = showGuide ? "guide" : view === "stats" ? "stats" : "home";
@@ -109,7 +106,6 @@ async function render({ focus = false } = {}) {
 function go(url, message) {
   setAccountPanel(false);
   accountError.hidden = true;
-  guideError.hidden = true;
   history.pushState(null, "", url);
   if (location.hash !== historyFragment) scrollTo(0, 0);
   if (message) announcement.textContent = message;
@@ -174,31 +170,26 @@ accountPhoto.addEventListener("load", () => {
 accountPhoto.addEventListener("error", () => {
   accountPhoto.hidden = true;
 });
-async function signIn(errorTarget) {
+async function signIn() {
   if (accountTrigger.getAttribute("aria-busy") === "true") return;
   accountError.hidden = true;
-  guideError.hidden = true;
   accountTrigger.setAttribute("aria-busy", "true");
-  guideSignIn.disabled = true;
   try {
     const client = await startAuth();
     const { user } = await client.signIn();
     updateUser(user);
     if (currentParams().get("view") === "guide") await go(route());
   } catch (error) {
-    errorTarget.textContent = loginMessage(error);
-    errorTarget.hidden = false;
+    showAccountError(error);
   } finally {
     accountTrigger.removeAttribute("aria-busy");
-    guideSignIn.disabled = false;
   }
 }
 
 accountTrigger.addEventListener("click", () => {
   if (currentUser) setAccountPanel(accountPanel.hidden);
-  else signIn(accountError);
+  else signIn();
 });
-guideSignIn.addEventListener("click", () => signIn(guideError));
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !accountPanel.hidden) {
