@@ -1,5 +1,5 @@
 import { createGoogleAuth, googleProfile, loginMessage } from "./google-auth.js";
-import { route } from "./view-utils.js";
+import { historyFragment, historyQuery, route } from "./view-utils.js";
 
 const main = document.querySelector("main");
 const guide = document.querySelector("#guide");
@@ -14,6 +14,7 @@ const accountTrigger = document.querySelector("#account-trigger");
 const accountPanel = document.querySelector("#account-panel");
 const accountPhoto = document.querySelector("#account-photo");
 const accountError = document.querySelector("#account-error");
+const drafts = new Map();
 let accountApi;
 let workspace;
 let visibleApi;
@@ -53,6 +54,16 @@ function renderProfile() {
   }
 }
 
+function focusDestination() {
+  const historyPanel = location.hash === historyFragment && diaryContent.querySelector(historyFragment);
+  if (historyPanel) {
+    historyPanel.focus({ preventScroll: true });
+    historyPanel.scrollIntoView({ block: "start" });
+  } else {
+    main.focus();
+  }
+}
+
 async function render({ focus = false } = {}) {
   const id = ++renderId;
   let params = currentParams();
@@ -84,7 +95,7 @@ async function render({ focus = false } = {}) {
   }
   let html;
   try {
-    html = await workspace.renderDiary(api, params);
+    html = await workspace.renderDiary(api, params, drafts);
   } catch {
     html = '<h1>暫時無法開啟日記</h1><button class="secondary" data-action="retry">再試一次</button>';
   }
@@ -92,7 +103,7 @@ async function render({ focus = false } = {}) {
   diaryContent.innerHTML = html;
   main.setAttribute("aria-busy", "false");
   document.title = (diaryContent.querySelector("h1")?.textContent ?? "日記") + "｜日記與情緒";
-  if (focus) main.focus();
+  if (focus) focusDestination();
 }
 
 function go(url, message) {
@@ -100,7 +111,7 @@ function go(url, message) {
   accountError.hidden = true;
   guideError.hidden = true;
   history.pushState(null, "", url);
-  scrollTo(0, 0);
+  if (location.hash !== historyFragment) scrollTo(0, 0);
   if (message) announcement.textContent = message;
   return render({ focus: true });
 }
@@ -118,6 +129,7 @@ async function updateUser(user) {
   currentUser = user;
   renderProfile();
   if (previous?.uid === user?.uid) return;
+  drafts.clear();
   setAccountPanel(false);
   accountError.hidden = true;
   accountApi = undefined;
@@ -129,7 +141,7 @@ async function updateUser(user) {
     if (currentUser?.uid !== user.uid) return;
     workspace = module;
     accountApi = module.createAccountApi(() => accountToken(user));
-    render();
+    render({ focus: location.hash === historyFragment });
   } catch {
     if (currentUser?.uid !== user.uid) return;
     accountError.textContent = "暫時無法載入日記。請重新整理後再試。";
@@ -200,6 +212,7 @@ document.addEventListener("click", async (event) => {
   const anchor = event.target.closest("a[data-nav]");
   if (anchor && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
+    if (anchor.hasAttribute("data-discard-draft")) drafts.delete(anchor.closest("form")?.dataset.draft);
     await go(anchor.getAttribute("href"));
     return;
   }
@@ -229,7 +242,9 @@ document.addEventListener("click", async (event) => {
     if (action === "retry") return await render();
     if (action === "delete") {
       await api.remove(entryId, Number(version));
-      if (api === visibleApi && location.search === startingLocation) await go(route(), "已刪除日記。");
+      if (api === visibleApi && location.search === startingLocation) {
+        await go(route(historyQuery(currentParams())) + historyFragment, "已刪除日記。");
+      }
     } else if (action === "analyze") {
       const done = api.analyze(entryId, Number(version));
       try {
@@ -247,6 +262,15 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+function rememberDraft(event) {
+  const form = event.target.form;
+  const key = form?.dataset.draft;
+  if (key) drafts.set(key, { version: form.dataset.version, values: Object.fromEntries(new FormData(form)) });
+}
+
+main.addEventListener("input", rememberDraft);
+main.addEventListener("change", rememberDraft);
+
 main.addEventListener("submit", async (event) => {
   const form = event.target;
   if (!form.dataset.submit) return;
@@ -262,16 +286,26 @@ main.addEventListener("submit", async (event) => {
     const params = currentParams();
     if (form.dataset.submit === "filter") {
       const filters = workspace.readFilters(values);
-      await go(route({ view: params.get("view") === "stats" ? "stats" : "", ...filters }));
+      const stats = params.get("view") === "stats";
+      await go(route({ view: stats ? "stats" : "", ...filters }) + (stats ? "" : historyFragment));
       return;
     }
+    const key = form.dataset.draft;
+    const draftAtSubmit = drafts.get(key);
+    const fields = form.querySelector("fieldset");
+    fields.disabled = true;
     const payload = Object.fromEntries(values);
     const id = params.get("id");
-    const entry = form.dataset.version
-      ? await api.update(id, Number(form.dataset.version), payload)
-      : await api.create(payload);
-    if (api === visibleApi && location.search === startingLocation) {
-      await go(route({ view: "entry", id: entry.id }), "日記已儲存。");
+    try {
+      const entry = form.dataset.version
+        ? await api.update(id, Number(form.dataset.version), payload)
+        : await api.create(payload);
+      if (drafts.get(key) === draftAtSubmit) drafts.delete(key);
+      if (api === visibleApi && form.isConnected && location.search === startingLocation) {
+        await go(route({ view: "entry", id: entry.id, ...historyQuery(params) }), "日記已儲存。");
+      }
+    } finally {
+      fields.disabled = false;
     }
   } catch (error) {
     showError(form, error);

@@ -36,6 +36,8 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 團隊可用自己的 VAD 標註資料執行微調並匯出 ONNX。請參考[訓練與匯出步驟](docs/model.md#自行微調與匯出)。
 
+撰寫中的草稿會在同一分頁內切換頁面時保留，重新整理或登出會清除尚未儲存的內容。套用篩選會移到歷史列表，從單篇返回時會保留篩選條件。手機上的情緒結果與分析按鈕顯示在內文前。
+
 語料爬蟲（`crawler/`）已可從設定好授權依據的來源蒐集日記，輸出研究語料欄位，原始輸出預設依來源與批次寫到資料 repo 的 `raw/<來源>/<批次>.jsonl`，用法見 [crawler/README.md](crawler/README.md)；第一個來源是 MIT 授權的中文情緒對話資料集，設定見 [crawler/sources.json](crawler/sources.json)；仍在尋找授權允許的日記來源。爬蟲已用公開練習網站與 RSS 測試，測試輸出不納入訓練語料。正式站使用瀏覽器 MacBERT 與 D1，Python 推論版仍可在本機測試。
 
 ## 期末專案待辦
