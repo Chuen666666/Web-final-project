@@ -34,6 +34,13 @@ test("saved diaries and client model results stay with their owner and current v
   try {
     assert.equal((await call("", "")).status, 401);
     const draft = { entry_date: "2026-12-28", title: "合成測試", body: "今天過得很平靜。" };
+    assert.equal((await call("", "alice", "POST", { ...draft, body: " " })).status, 400);
+    assert.equal((await call("", "alice", "POST", { ...draft, body: "測".repeat(5001) })).status, 400);
+    const fullLength = await call("", "alice", "POST", { ...draft, body: "測".repeat(5000) });
+    assert.equal(fullLength.status, 201);
+    const fullLengthEntry = await fullLength.json();
+    assert.equal(fullLengthEntry.body.length, 5000);
+    assert.equal((await call("/" + fullLengthEntry.id, "alice", "DELETE", { version: 1 })).status, 200);
     const created = await call("", "alice", "POST", draft);
     assert.equal(created.status, 201);
     assert.equal(created.headers.get("Cache-Control"), "no-store");

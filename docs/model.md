@@ -2,6 +2,8 @@
 
 目標是依日記文字辨識其中表達的情緒。情緒標籤供個人回顧及就診討論。對使用者健康狀況的評估與醫療處置，由醫師依專業判斷決定。
 
+瀏覽器正式模型的參考分數、挑戰案例及重跑步驟見[日記情緒模型評估](model-evaluation.md)。
+
 ## 本機推論現況
 
 [分析器](../inference/analyzer.py) 使用 [VADModel](../inference/model.py) 載入公開的 `Pectics/vad-macbert`。模型卡記錄以字幕語料擬合三個 VAD 分數，本 repo 未附以專案日記語料另行訓練的 checkpoint 或獨立標註的日記測試集結果。真實權重測試可驗證推論流程，日記分類的準確度仍需另行評估。[公開模型卡](https://huggingface.co/Pectics/vad-macbert)

@@ -1,0 +1,10 @@
+{
+  "name": "diary-model-evaluation",
+  "private": true,
+  "scripts": {
+    "evaluate": "node evaluate-diary.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

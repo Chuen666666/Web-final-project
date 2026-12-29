@@ -113,6 +113,8 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 ## 單篇日記分析與測試
 
+可重跑的[模型準確度與極限測試](docs/model-evaluation.md)使用網站實際的瀏覽器模型，報告精確標籤準確率、macro-F1、混淆矩陣、反諷與混合情緒等案例，以及長文的推論結果和時間。
+
 [DiaryAnalyzer](inference/analyzer.py) 已可在本機分析單篇日記。它會整理換行、按標點分句，將過長的句子切成每段最多 256 個 token（含特殊符號）。同一句內依有效 token 數加權，再將各句等權平均，輸出整篇與逐句的 VAD（愉悅度、喚醒度、支配度）。本機還會將愉悅度與喚醒度轉換為 4×4 Mood Meter 座標，提供中性判定、句子情緒分布及變化軌跡。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT，提供單篇日記的主要情緒標籤。
 
 在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、逐字分詞和模擬分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。

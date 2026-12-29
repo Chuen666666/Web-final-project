@@ -42,6 +42,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 
 ## Local analysis and experiments
 
+- Use [the browser model evaluation](docs/model-evaluation.md) to compare the pinned inference pipeline on fixed cases. Freeze each synthetic suite before scoring it, keep human-labeled holdouts independent of tuning, and evaluate authorized private text on loopback only. Keep the default CI tests free of browsers and model downloads.
 - See [model notes](docs/model.md#批次實驗) for the fixed A, B and D paths. Check output collisions before running B. Statistics and research plots currently target A only. Keep predictions and figures in the private repository.
 - Treat paragraph IDs as sentence indices. Keep sentence distributions distinct from diary-level API counts. Update the classifier and its boundary tests together. The single-diary plot imports the classification thresholds.
 - Keep plotting imports out of the default test path. Matplotlib and Seaborn belong in `requirements-ml.txt`. Keep demos in `examples/`, environment diagnostics in `scripts/`, and benchmarks in `evaluation/`. Run examples as modules from the root. Use synthetic diaries for model demos and never log a private analyzer response. The dataset demo reports aggregate information from the authorized private corpus.
