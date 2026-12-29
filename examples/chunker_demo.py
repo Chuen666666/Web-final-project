@@ -1,10 +1,11 @@
-from transformers import AutoTokenizer
-
+from inference.checkpoint import load_tokenizer, parse_model
 from preprocessing.chunker import chunk_article
 
 
 def main():
-    tokenizer = AutoTokenizer.from_pretrained('Pectics/vad-macbert')
+    name = parse_model()
+    tokenizer = load_tokenizer(name)
+    print(f'Tokenizer: {name}')
 
     text1 = '今天很開心。晚上吃了大餐。明天要考試。'
 

@@ -2,6 +2,7 @@ import os
 
 import pytest
 
+from inference import checkpoint
 from inference.analyzer import DiaryAnalyzer
 
 
@@ -32,9 +33,7 @@ class OfflineModel:
 @pytest.fixture(scope='module')
 def analyzer():
     if os.getenv('RUN_VAD_MODEL') == '1':
-        from inference.model import VADModel
-
-        return DiaryAnalyzer(VADModel())
+        return DiaryAnalyzer(checkpoint.load_model())
     return DiaryAnalyzer(OfflineModel())
 
 
@@ -90,3 +89,30 @@ def test_long_sentence(analyzer):
 def test_empty_text(analyzer):
     with pytest.raises(ValueError):
         analyzer.analyze('   \n\n  ', article_id='empty_001')
+
+
+def test_model_selection():
+    assert checkpoint.parse_model([]) == 'finetuned'
+    assert checkpoint.parse_model(['--model', 'base']) == 'base'
+    assert checkpoint.parse_model(['--model', 'finetuned']) == 'finetuned'
+    with pytest.raises(SystemExit):
+        checkpoint.parse_model(['--model', 'unknown'])
+
+
+class FineTunedStub(OfflineModel):
+    is_finetuned = True
+    model_version = 'synthetic-5e-6'
+    device = 'cpu'
+
+    def classify_finetuned_article(self, text, calibrated):
+        assert text == '今天收到好消息。很開心！'
+        assert set(calibrated) == {'valence', 'arousal'}
+        return {'emotion': '開心', 'row': 1, 'column': 3}
+
+
+def test_finetuned_classifier_only_applies_to_article():
+    result = DiaryAnalyzer(FineTunedStub()).analyze('今天收到好消息。很開心！', 'synthetic')
+    aggregation = result['aggregation']
+    assert aggregation['article']['mood']['emotion'] == '開心'
+    assert len(aggregation['paragraphs']) == 2
+    assert all(p['mood']['emotion'] != '開心' for p in aggregation['paragraphs'])

@@ -19,11 +19,13 @@ class DiaryAnalyzer:
         self.tokenizer = model.tokenizer
         self.max_length = model.max_length
 
-    @staticmethod
-    def _process_emotion(record: dict) -> None:
+    def _process_emotion(self, record: dict, *, article_text: str | None = None) -> None:
         calibrated = calibrate(record['valence'], record['arousal'])
 
-        mood = classify_mood(calibrated['valence'], calibrated['arousal'])
+        if article_text is not None and getattr(self.model, 'is_finetuned', False):
+            mood = self.model.classify_finetuned_article(article_text, calibrated)
+        else:
+            mood = classify_mood(calibrated['valence'], calibrated['arousal'])
 
         record['calibrated'] = calibrated
         record['mood'] = mood
@@ -70,7 +72,7 @@ class DiaryAnalyzer:
 
         aggregation = hierarchical_pooling(records)
 
-        self._process_emotion(aggregation['article'])
+        self._process_emotion(aggregation['article'], article_text=text)
 
         for paragraph in aggregation['paragraphs']:
             self._process_emotion(paragraph)

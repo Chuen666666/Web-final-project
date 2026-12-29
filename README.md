@@ -36,7 +36,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 日記會顯示上次分析的模型世代。每篇可在詳情隨時重新分析，也可在列表勾選多篇。「全選舊模型結果」涵蓋所有分頁。既有結果會保留到新分析成功。
 
-團隊可用自己的 VAD 標註資料執行微調並匯出 ONNX。請參考[訓練與匯出步驟](docs/model.md#自行微調與匯出)。
+微調、批次實驗及 CUDA 效能測試請在私有庫 WebFinalProject_TrainingData 執行，設定方式見該庫 README。
 
 登入後的「我的日記」顯示日記列表與情緒概覽。點「撰寫新日記」進入獨立寫作頁。草稿會在同一分頁內切換頁面時保留，重新整理或登出會清除尚未儲存的內容。套用篩選會移到日記列表，從單篇或寫作頁返回時會保留篩選條件。手機上的情緒結果與分析按鈕顯示在內文前。
 
@@ -92,7 +92,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 - [ ] 擬定情緒標籤集與標註指南
 - [ ] 建立簡單文字分類基線
 - [ ] 比較 BERT 系列候選模型（macro-F1、混淆矩陣）
-- [ ] 交付版本化推論器（`emotion_id`、`model_version`、`taxonomy_version`）
+- [x] 交付版本化推論器（`emotion_id`、`model_version`、`taxonomy_version`）
 
 **C 後端 API 與統計**
 
@@ -112,6 +112,14 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 - [ ] 畫系統架構圖（Server、PHP／MySQL、模型推論、前端）
 - [ ] 畫資料流程圖（語料 → 模型 → 推論 → 統計）
+
+## 微調模型的本機推論
+
+安裝 `requirements-ml.txt` 後，在主專案根目錄執行下列範例。首次使用微調版時，若本機沒有模型或對應的 ZIP，程式會從主專案的公開 GitHub Release 下載約 381 MB 的模型，無須 GitHub 登入或權杖。驗證大小與 SHA-256 後，模型會安裝至 `data/v002-va-5e-6/`。之後可離線使用，無須另行下載訓練資料。推論器使用校準後的正負向與中性、三層語意相似度和 0.06 關鍵詞輔助，輸出單篇情緒及版本。詳見[模型檔案與 Python 呼叫方式](docs/model.md#微調模型交接)。
+
+```powershell
+uv run --no-project python -m examples.model_demo
+```
 
 ## 單篇日記分析與測試
 
@@ -136,7 +144,7 @@ uv pip install --dry-run -r requirements-dev.txt -r requirements-ml.txt
 uv pip install -r requirements-dev.txt -r requirements-ml.txt
 uv pip check
 ```
-本機使用 Python 3.12、PyTorch 2.16.0+cu132 和 Transformers 5.27.1。首次載入 Pectics/vad-macbert 可能需要下載權重，CUDA 不可用時會使用 CPU。
+本機使用 Python 3.12、PyTorch 2.16.0+cu132 和 Transformers 5.27.1。下方的真實模型測試會使用同一套微調模型下載與快取流程。CUDA 不可用時會使用 CPU。
 
 ```powershell
 python scripts/check_cuda.py
@@ -147,31 +155,29 @@ finally { Remove-Item Env:RUN_VAD_MODEL }
 
 ## 本機示範與批次實驗
 
-從專案根目錄執行。先安裝 `requirements-ml.txt`，其中已包含繪圖用的 Matplotlib 和 Seaborn。
+從專案根目錄執行。先安裝 `requirements-ml.txt`，其中已包含繪圖用的 Matplotlib 和 Seaborn。下列示範使用 [模型選項](inference/checkpoint.py)。預設使用微調模型（`finetuned`），首次使用會自動下載，失敗時會顯示錯誤。加上 `--model base` 可使用固定版本的公開模型，首次載入可能需要下載權重。
 
 ```powershell
-# 用合成短句檢查原始 VAD 輸出
-python -m examples.model_demo
+# 用相同的合成短句比較原始 VAD 和全文情緒
+uv run --no-project python -m examples.model_demo --model base
+uv run --no-project python -m examples.model_demo
 
 # 驗證切割與換行，再查看合成日記的逐句軌跡
-python -m examples.chunker_demo
-python -m examples.diary_demo
-
-# 僅限 CUDA 環境，測量不同批次大小的速度與顯示記憶體用量
-python -m evaluation.benchmark
+uv run --no-project python -m examples.chunker_demo
+uv run --no-project python -m examples.diary_demo
 ```
 
 | 目錄 | 用途 |
 | --- | --- |
 | `preprocessing/` | 讀取研究資料、正規化、分句及長句切割 |
-| `inference/` | 模型、聚合、座標校準、情緒分類和批次實驗 |
+| `inference/` | 模型、聚合、座標校準、情緒分類 |
 | `examples/` | 單篇示範與資料探索。只有 `python -m examples.dataset_demo` 需要私有 v001 語料 |
 | `scripts/` | CUDA 環境檢查 |
-| `evaluation/` | GPU 效能測試、實驗 A 的分組統計與研究圖表 |
+| `evaluation/` | 實驗 A 的分組統計與研究圖表 |
 | `visualization/` | 單篇日記的 Mood Meter 圖 |
 | `tests/` | Python 與前端自動化測試 |
 
-批次實驗須使用獲授權的相鄰私有資料庫。先查閱[實驗入口與輸出規則](docs/model.md#批次實驗)，確認資料版本和輸出目錄。單篇示範不需要私有語料。
+批次實驗入口與輸出規則見私有庫 README。單篇示範不需要私有語料。
 
 ## 在本機開啟現有試閱
 
