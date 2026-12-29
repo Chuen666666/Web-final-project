@@ -40,8 +40,9 @@ export function timeTag(value, precision) {
 export function selectOptions(items, selected, first) {
   return [
     first ? `<option value="">${escapeHtml(first)}</option>` : "",
-    ...items.map(({ id, name }) => (
-      `<option value="${escapeHtml(id)}"${id === selected ? " selected" : ""}>${escapeHtml(name)}</option>`
-    )),
+    ...items.map(
+      ({ id, name }) =>
+        `<option value="${escapeHtml(id)}"${id === selected ? " selected" : ""}>${escapeHtml(name)}</option>`,
+    ),
   ].join("");
 }

@@ -3,10 +3,8 @@
 from bs4 import BeautifulSoup, Comment, Declaration, Doctype, NavigableString, ProcessingInstruction
 
 
-# 不屬於日記內文的區塊（留言區、導覽列等常含其他人的資訊）
 NOISE_TAGS = ['script', 'style', 'noscript', 'nav', 'header', 'footer', 'aside', 'form', 'template']
 NOISE_CLASSES = ('comment', 'comments', 'share', 'related')
-# 區塊元素：每個區塊自己的文字成為一段，內文放在 <div> 等非 <p> 標籤時也抓得到
 BLOCK_TAGS = frozenset(
     {
         'address',
@@ -51,7 +49,7 @@ def _paragraphs(container) -> list[str]:
     owner = None
     for node in container.descendants:
         if getattr(node, 'name', None) == 'br':
-            owner = None  # 下一段文字另起一段
+            owner = None
             continue
         if not isinstance(node, NavigableString) or isinstance(node, NON_TEXT_STRINGS):
             continue
@@ -83,6 +81,5 @@ def extract_paragraphs(html: str) -> list[str]:
     for tag in soup.find_all(_is_noise):
         tag.decompose()
 
-    # 優先使用 <article> 或 <main>，沒有的話退回整個 <body>
     container = soup.find('article') or soup.find('main') or soup.body or soup
     return _paragraphs(container)

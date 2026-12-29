@@ -14,7 +14,7 @@ export function createPersistentDiaryApi(getToken, infer) {
   const pending = new Map();
 
   async function request(path = "", { method = "GET", payload } = {}) {
-    const headers = { "Authorization": `Bearer ${await getToken()}` };
+    const headers = { Authorization: `Bearer ${await getToken()}` };
     if (payload) headers["Content-Type"] = "application/json";
     const response = await fetch(base + path, { method, headers, body: JSON.stringify(payload), cache: "no-store" });
     if (response.ok) return response.json();
@@ -36,14 +36,20 @@ export function createPersistentDiaryApi(getToken, infer) {
   }
 
   function all() {
-    reading ??= readPages().finally(() => { reading = undefined; });
+    reading ??= readPages().finally(() => {
+      reading = undefined;
+    });
     return reading;
   }
 
   const pathFor = (id) => "/" + encodeURIComponent(id);
   return {
-    async list(filters) { return filterDiaries(await all(), filters); },
-    async summary(range) { return summarizeDiaries(await all(), range); },
+    async list(filters) {
+      return filterDiaries(await all(), filters);
+    },
+    async summary(range) {
+      return summarizeDiaries(await all(), range);
+    },
     async get(id) {
       if (!id) return undefined;
       try {
@@ -57,9 +63,15 @@ export function createPersistentDiaryApi(getToken, infer) {
         return undefined;
       }
     },
-    create(payload) { return request("", { method: "POST", payload }); },
-    update(id, version, payload) { return request(pathFor(id), { method: "PATCH", payload: { ...payload, version } }); },
-    remove(id, version) { return request(pathFor(id), { method: "DELETE", payload: { version } }); },
+    create(payload) {
+      return request("", { method: "POST", payload });
+    },
+    update(id, version, payload) {
+      return request(pathFor(id), { method: "PATCH", payload: { ...payload, version } });
+    },
+    remove(id, version) {
+      return request(pathFor(id), { method: "DELETE", payload: { version } });
+    },
     async analyze(id, version) {
       if (pending.has(id)) return;
       pending.set(id, version);
@@ -75,7 +87,8 @@ export function createPersistentDiaryApi(getToken, infer) {
           throw error;
         }
         await request(pathFor(id) + "/analyses", {
-          method: "POST", payload: { version, emotion_id: result.emotion_id },
+          method: "POST",
+          payload: { version, emotion_id: result.emotion_id },
         });
       } finally {
         pending.delete(id);

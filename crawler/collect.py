@@ -40,7 +40,6 @@ def load_seen(*paths: Path) -> SeenRecords:
             for line in f:
                 if line.strip():
                     record = json.loads(line)
-                    # 轉址前（來源列出的網址）與轉址後的網址都算已蒐集
                     seen.items.add((record['source_id'], record['source_item_id']))
                     seen.items.add((record['source_id'], source_item_id(record['source_url'])))
                     seen.hashes.add(record['content_sha256'])

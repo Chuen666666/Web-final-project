@@ -9,11 +9,7 @@ OUTPUT_DIR = EXPERIMENT_DIR / 'figures'
 
 sns.set_theme(style='whitegrid')
 
-plt.rcParams['font.sans-serif'] = [
-    'Microsoft JhengHei',
-    'Noto Sans CJK TC',
-    'DejaVu Sans'
-]
+plt.rcParams['font.sans-serif'] = ['Microsoft JhengHei', 'Noto Sans CJK TC', 'DejaVu Sans']
 
 plt.rcParams['axes.unicode_minus'] = False
 
@@ -23,31 +19,12 @@ def plot_histogram(df):
 
     colors = ['steelblue', 'orange', 'seagreen']
 
-    for ax, column, color in zip(
-        axes, VAD_COLUMNS, colors, strict=True
-    ):
-        sns.histplot(
-            data=df,
-            x=column,
-            bins=50,
-            kde=True,
-            color=color,
-            ax=ax
-        )
+    for ax, column, color in zip(axes, VAD_COLUMNS, colors, strict=True):
+        sns.histplot(data=df, x=column, bins=50, kde=True, color=color, ax=ax)
 
-        ax.axvline(
-            df[column].mean(),
-            color='red',
-            linestyle='--',
-            label='Mean'
-        )
+        ax.axvline(df[column].mean(), color='red', linestyle='--', label='Mean')
 
-        ax.axvline(
-            3,
-            color='black',
-            linestyle=':',
-            label='Reference = 3'
-        )
+        ax.axvline(3, color='black', linestyle=':', label='Reference = 3')
 
         ax.set_title(column.capitalize())
         ax.set_xlim(1, 5)
@@ -61,16 +38,7 @@ def plot_histogram(df):
 def plot_scatter(df):
     fig, ax = plt.subplots(figsize=(12, 9))
 
-    sns.scatterplot(
-        data=df,
-        x='valence',
-        y='arousal',
-        hue='label',
-        palette='tab10',
-        alpha=0.45,
-        s=25,
-        ax=ax
-    )
+    sns.scatterplot(data=df, x='valence', y='arousal', hue='label', palette='tab10', alpha=0.45, s=25, ax=ax)
 
     ax.axvline(3, color='black', linestyle='--')
     ax.axhline(3, color='black', linestyle='--')
@@ -101,13 +69,7 @@ def plot_centroids(df):
 
         ax.scatter(v, a, s=150)
 
-        ax.annotate(
-            label,
-            (v, a),
-            xytext=(8, 8),
-            textcoords='offset points',
-            fontsize=11
-        )
+        ax.annotate(label, (v, a), xytext=(8, 8), textcoords='offset points', fontsize=11)
 
     ax.axvline(3, color='gray', linestyle='--')
     ax.axhline(3, color='gray', linestyle='--')
@@ -127,11 +89,7 @@ def plot_centroids(df):
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    df = pd.read_json(
-        EXPERIMENT_DIR / 'predictions.jsonl',
-        lines=True,
-        encoding='utf-8'
-    )
+    df = pd.read_json(EXPERIMENT_DIR / 'predictions.jsonl', lines=True, encoding='utf-8')
 
     plot_histogram(df)
     plot_scatter(df)

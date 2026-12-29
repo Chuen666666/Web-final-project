@@ -7,7 +7,6 @@ def hierarchical_pooling(chunks):
     if not chunks:
         raise ValueError('No chunks provided')
 
-    # 按照 Paragraph ID 分組
     groups = defaultdict(list)
 
     for chunk in chunks:
@@ -15,7 +14,6 @@ def hierarchical_pooling(chunks):
 
     paragraph_results = []
 
-    # 第一層：Chunk → Paragraph
     for paragraph_id, group in sorted(groups.items()):
         scores = np.array([[chunk['valence'], chunk['arousal'], chunk['dominance']] for chunk in group])
 
@@ -37,7 +35,6 @@ def hierarchical_pooling(chunks):
             }
         )
 
-    # 第二層：Paragraph → Article
     paragraph_scores = np.array([[p['valence'], p['arousal'], p['dominance']] for p in paragraph_results])
 
     article_vad = np.mean(paragraph_scores, axis=0)

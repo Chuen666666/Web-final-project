@@ -188,6 +188,8 @@ python -m backend.analysis_server
 
 ## 協作文件
 
+程式碼以清楚的命名和結構為主，註解保留給重要限制、相容性及不易從程式看出的原因。Python 使用 Ruff 檢查並格式化，Web 檔案使用 Prettier。
+
 每次改動都要更新根目錄的 `README.md` 和 `AGENTS.md`。在 `README.md` 記錄變更與影響，在 `AGENTS.md` 記錄接手工作需要的狀態、決策或操作指引。
 
 PR 合併後，確認分支最新改動已納入、沒有其他開啟中的 PR 使用該分支，再清理 GitHub 和本機的已合併分支。保留受保護分支、仍在使用的分支與未合併的改動。詳細規則見 [Git 工作流程](AGENTS.md#git-workflow)。

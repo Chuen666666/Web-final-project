@@ -22,7 +22,7 @@ MAX_DIARY_LENGTH = 5_000
 def summarize_analysis(analyzer, body):
     article = analyzer.analyze(body, article_id='request')['aggregation']['article']
     mood = article['mood']
-    emotion_id = 'neutral' if mood['row'] is None else f"vad-{mood['row']}-{mood['column']}"
+    emotion_id = 'neutral' if mood['row'] is None else f'vad-{mood["row"]}-{mood["column"]}'
     return {
         'emotion_id': emotion_id,
         'emotion_name': mood['emotion'],
@@ -46,8 +46,10 @@ def verify_token(token):
     auth_time = claims.get('auth_time')
     if (
         claims.get('iss') != f'https://securetoken.google.com/{FIREBASE_PROJECT}'
-        or not isinstance(subject, str) or not 1 <= len(subject) <= 128
-        or type(auth_time) is not int or not 0 < auth_time <= time()
+        or not isinstance(subject, str)
+        or not 1 <= len(subject) <= 128
+        or type(auth_time) is not int
+        or not 0 < auth_time <= time()
     ):
         raise ValueError('Invalid Firebase claims')
 

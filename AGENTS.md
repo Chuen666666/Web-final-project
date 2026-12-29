@@ -13,6 +13,7 @@ This four-person project builds a private diary app for writing entries, analyzi
 ## Development
 
 - Keep collection, preprocessing, training, inference, and the web app modular. Follow the configured Python and Ruff settings and reuse existing code where appropriate.
+- Prefer code with few or no comments. Use clear names and structure. Keep short comments when they explain a constraint, a compatibility decision, a non-obvious reason, or a directive used by a tool.
 - Use reasonable assumptions for reversible details. Document major decisions and trade-offs. Seek approval for costly, irreversible, production-impacting, or major architecture changes.
 - Check source terms and `robots.txt`, rate-limit requests, preserve source attribution and collection timestamps, and respect access controls. Minimize personal data and use fixtures or mocked HTTP in crawler tests.
 - Keep authorized research corpora and private user diaries separate. Limit diary access to the owner and explicitly authorized workflows. Use synthetic diary content in the public repository, tests, and public previews.

@@ -1,44 +1,49 @@
 <!doctype html>
 <html lang="zh-Hant-TW">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="寫下日常，回顧日記中表達的情緒。">
-  <title>日記與情緒</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
-</head>
-<body>
-  <a class="skip" href="#main">跳到主要內容</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="?" data-nav>日記與情緒</a>
-      <nav id="diary-nav" aria-label="主選單">
-        <a href="?mode=demo" data-nav data-section="home">訪客日記</a>
-        <a href="?mode=demo&amp;view=stats" data-nav data-section="stats">情緒統計</a>
-      </nav>
-      <div id="account" class="account">
-        <button id="account-trigger" type="button" aria-label="使用 Google 帳號登入">
-          <span class="account-icon" aria-hidden="true"><img id="account-photo" alt="" referrerpolicy="no-referrer" hidden></span>
-          <span id="account-label">登入</span>
-        </button>
-        <div id="account-panel" class="panel account-panel" hidden>
-          <p id="account-name"></p>
-          <button type="button" class="secondary" data-action="sign-out">登出</button>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="寫下日常，回顧日記中表達的情緒。">
+    <title>日記與情緒</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到主要內容</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="?" data-nav>日記與情緒</a>
+        <nav id="diary-nav" aria-label="主選單">
+          <a href="?mode=demo" data-nav data-section="home">訪客日記</a>
+          <a href="?mode=demo&amp;view=stats" data-nav data-section="stats">情緒統計</a>
+        </nav>
+        <div id="account" class="account">
+          <button id="account-trigger" type="button" aria-label="使用 Google 帳號登入">
+            <span class="account-icon" aria-hidden="true">
+              <img id="account-photo" alt="" referrerpolicy="no-referrer" hidden>
+            </span>
+            <span id="account-label">登入</span>
+          </button>
+          <div id="account-panel" class="panel account-panel" hidden>
+            <p id="account-name"></p>
+            <button type="button" class="secondary" data-action="sign-out">登出</button>
+          </div>
+          <p id="account-error" class="panel account-error" role="alert" hidden></p>
         </div>
-        <p id="account-error" class="panel account-error" role="alert" hidden></p>
       </div>
+    </header>
+    <div class="workspace">
+      <div id="diary-notice" class="notice">
+        <strong>訪客模式</strong>
+        <span>請使用虛構內容。異動僅保留在此頁，重新整理後清除。</span>
+      </div>
+      <main id="main" tabindex="-1" aria-busy="true">
+        <p role="status">正在開啟日記…</p>
+        <noscript><p>請啟用 JavaScript 以使用前端試閱。</p></noscript>
+      </main>
+      <footer>本平台僅供日記回顧與醫療輔助理解。醫療診斷、治療和處置應以醫師的專業判斷為準。</footer>
     </div>
-  </header>
-  <div class="workspace">
-    <div id="diary-notice" class="notice"><strong>訪客模式</strong><span>請使用虛構內容。異動僅保留在此頁，重新整理後清除。</span></div>
-    <main id="main" tabindex="-1" aria-busy="true">
-      <p role="status">正在開啟日記…</p>
-      <noscript><p>請啟用 JavaScript 以使用前端試閱。</p></noscript>
-    </main>
-    <footer>本平台僅供日記回顧與醫療輔助理解。醫療診斷、治療和處置應以醫師的專業判斷為準。</footer>
-  </div>
-  <p id="announcement" class="sr-only" role="status"></p>
-</body>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </body>
 </html>

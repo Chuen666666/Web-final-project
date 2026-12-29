@@ -21,37 +21,26 @@ class DiaryAnalyzer:
 
     @staticmethod
     def _process_emotion(record: dict) -> None:
-        # 座標校準
-        calibrated = calibrate(
-            record['valence'],
-            record['arousal']
-        )
+        calibrated = calibrate(record['valence'], record['arousal'])
 
-        # 情緒分類
-        mood = classify_mood(
-            calibrated['valence'],
-            calibrated['arousal']
-        )
+        mood = classify_mood(calibrated['valence'], calibrated['arousal'])
 
         record['calibrated'] = calibrated
         record['mood'] = mood
 
     def analyze(self, text: str, article_id: str, batch_size=16):
 
-        # 文字正規化
         normalized_text = normalize_text(text)
 
         if not normalized_text:
             raise ValueError('Diary is empty')
 
-        # 根據標點符號切分句子
         sentences = [sentence for sentence in split_sentences(normalized_text) if sentence.strip()]
 
         records = []
 
         special_tokens = self.tokenizer.num_special_tokens_to_add(pair=False)
 
-        # 建立邏輯分析單位與 Chunk 資料
         for paragraph_id, sentence in enumerate(sentences, start=1):
             chunks = split_long_sentence(sentence, self.tokenizer, self.max_length)
 
@@ -72,23 +61,17 @@ class DiaryAnalyzer:
         if not records:
             raise ValueError('No valid chunks')
 
-        # 取出所有 Chunk 文字
         texts = [record['text'] for record in records]
 
-        # Batch Inference
         predictions = self.model.predict_batch(texts, batch_size=batch_size)
 
-        # 合併情緒座標
         for record, prediction in zip(records, predictions, strict=True):
             record.update(prediction)
 
-        # 情緒聚合
         aggregation = hierarchical_pooling(records)
 
-        # 全文情緒處理
         self._process_emotion(aggregation['article'])
 
-        # 段落情緒處理
         for paragraph in aggregation['paragraphs']:
             self._process_emotion(paragraph)
 
@@ -106,5 +89,5 @@ class DiaryAnalyzer:
             'aggregation': aggregation,
             'distribution': distribution,
             'trajectory': trajectory,
-            'chunks': records
+            'chunks': records,
         }

@@ -14,5 +14,7 @@ export const moods = [
 export function modelResult(id) {
   const coordinate = /^vad-([0-3])-([0-3])$/.exec(id);
   const label = id === "neutral" ? "中性" : coordinate && moods[coordinate[1]][coordinate[2]];
-  return label ? { emotion_id: id, emotion_name: label, model_version: modelVersion, taxonomy_version: taxonomyVersion } : null;
+  return label
+    ? { emotion_id: id, emotion_name: label, model_version: modelVersion, taxonomy_version: taxonomyVersion }
+    : null;
 }

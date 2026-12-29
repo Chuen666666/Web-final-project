@@ -16,15 +16,16 @@ export function loginMessage(error) {
 
 export function googleProfile(user) {
   const profile = user.providerData?.find(({ providerId }) => providerId === "google.com") ?? user;
-  let photo = "";
+  let url;
   try {
-    const url = new URL(profile.photoURL);
-    if (url.protocol === "https:" && url.hostname.endsWith(".googleusercontent.com") && !url.username && !url.password) {
-      photo = url.href;
-    }
+    url = new URL(profile.photoURL);
   } catch {
-    // The profile can have no photo.
+    url = null;
   }
+  const photo =
+    url?.protocol === "https:" && url.hostname.endsWith(".googleusercontent.com") && !url.username && !url.password
+      ? url.href
+      : "";
   return { name: profile.displayName || user.displayName || "Google 帳號", photo };
 }
 

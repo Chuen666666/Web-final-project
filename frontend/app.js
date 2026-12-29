@@ -33,17 +33,25 @@ async function analyzeWithModel(user, body) {
   const token = await accountToken(user);
   const response = await fetch("/api/v1/analysis", {
     method: "POST",
-    headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ body }),
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Model analysis failed");
   const { emotion_id, emotion_name, model_version, taxonomy_version } = await response.json();
-  const validEmotion = emotion_id === null || (
-    (emotion_id === "neutral" || isModelEmotion(emotion_id)) && typeof emotion_name === "string" && emotion_name.trim()
-  );
-  if (!validEmotion || typeof model_version !== "string" || !model_version
-    || typeof taxonomy_version !== "string" || !taxonomy_version) throw new Error("Invalid model response");
+  const validEmotion =
+    emotion_id === null ||
+    ((emotion_id === "neutral" || isModelEmotion(emotion_id)) &&
+      typeof emotion_name === "string" &&
+      emotion_name.trim());
+  if (
+    !validEmotion ||
+    typeof model_version !== "string" ||
+    !model_version ||
+    typeof taxonomy_version !== "string" ||
+    !taxonomy_version
+  )
+    throw new Error("Invalid model response");
   return { emotion_id, emotion_name, model_version, taxonomy_version };
 }
 
@@ -109,7 +117,11 @@ async function render({ focus = false } = {}) {
     } else {
       let filters;
       let error;
-      try { filters = readFilters(params); } catch (problem) { error = problem.message; }
+      try {
+        filters = readFilters(params);
+      } catch (problem) {
+        error = problem.message;
+      }
       if (view === "stats") {
         const summary = error ? summarizeDiaries([]) : await api.summary({ from: filters.from, to: filters.to });
         html = renderStats(summary, params, error, link);
@@ -152,23 +164,30 @@ function updateUser(user) {
   if (previous?.uid === user?.uid) return;
   setAccountPanel(false);
   accountError.hidden = true;
-  const analyzeText = browserAnalysisEnabled ? analyzeInBrowser
-    : modelAnalysisEnabled ? (body) => analyzeWithModel(user, body) : undefined;
-  accountApi = user && (persistentDiaryEnabled
-    ? createPersistentDiaryApi(() => accountToken(user), analyzeInBrowser)
-    : createDiaryApi({ analyzeText }));
+  const analyzeText = browserAnalysisEnabled
+    ? analyzeInBrowser
+    : modelAnalysisEnabled
+      ? (body) => analyzeWithModel(user, body)
+      : undefined;
+  accountApi =
+    user &&
+    (persistentDiaryEnabled
+      ? createPersistentDiaryApi(() => accountToken(user), analyzeInBrowser)
+      : createDiaryApi({ analyzeText }));
   if (previous) history.replaceState(null, "", "?");
   render();
 }
 
 function startAuth() {
-  authClientPromise ??= createGoogleAuth().then((client) => {
-    client.observe(updateUser);
-    return client;
-  }).catch((error) => {
-    authClientPromise = undefined;
-    throw error;
-  });
+  authClientPromise ??= createGoogleAuth()
+    .then((client) => {
+      client.observe(updateUser);
+      return client;
+    })
+    .catch((error) => {
+      authClientPromise = undefined;
+      throw error;
+    });
   return authClientPromise;
 }
 
@@ -178,8 +197,12 @@ function showAccountError(error) {
   accountError.hidden = false;
 }
 
-accountPhoto.addEventListener("load", () => { accountPhoto.hidden = !accountPhoto.naturalWidth; });
-accountPhoto.addEventListener("error", () => { accountPhoto.hidden = true; });
+accountPhoto.addEventListener("load", () => {
+  accountPhoto.hidden = !accountPhoto.naturalWidth;
+});
+accountPhoto.addEventListener("error", () => {
+  accountPhoto.hidden = true;
+});
 accountTrigger.addEventListener("click", async () => {
   if (accountTrigger.getAttribute("aria-busy") === "true") return;
   accountError.hidden = true;
@@ -253,7 +276,9 @@ document.addEventListener("click", async (event) => {
     }
   } catch (error) {
     if (api === visibleApi && location.search === startingLocation) showError(main, error);
-  } finally { button.disabled = false; }
+  } finally {
+    button.disabled = false;
+  }
 });
 
 main.addEventListener("submit", async (event) => {
@@ -284,7 +309,9 @@ main.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     showError(form, error);
-  } finally { if (submitter) submitter.disabled = false; }
+  } finally {
+    if (submitter) submitter.disabled = false;
+  }
 });
 
 addEventListener("popstate", () => {
