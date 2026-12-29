@@ -248,6 +248,60 @@ main:focus {
   color: var(--muted);
   margin-top: 0.45rem;
 }
+.introduction-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5.5vw, 5rem);
+}
+.introduction-copy h1 {
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  line-height: 1.17;
+  letter-spacing: -0.035em;
+}
+.introduction-copy h1 span {
+  color: var(--brand);
+}
+.introduction-copy p {
+  max-width: 25em;
+  margin-top: 1.15rem;
+  color: var(--muted);
+  font-size: 1.06rem;
+}
+.introduction-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 2.75rem;
+  margin-top: 1.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  font-weight: 680;
+  text-decoration: none;
+}
+.introduction-link:hover {
+  color: white;
+}
+.introduction-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.introduction-note {
+  margin-top: 1.65rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.introduction-note h2 {
+  font-size: 1.15rem;
+}
+.introduction-note p {
+  max-width: 40em;
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
 .guide-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
@@ -648,6 +702,7 @@ footer {
   }
 }
 @media (max-width: 50rem) {
+  .introduction-layout,
   .guide-grid {
     grid-template-columns: minmax(0, 1fr);
   }

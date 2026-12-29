@@ -10,7 +10,7 @@
 npx wrangler deploy
 ```
 
-發布後，確認首頁在登出狀態直接顯示[使用說明](https://final.chuen666666.com/?view=guide)。用未登入視窗開啟日記和統計網址，確認只顯示說明。用全新帳號登入後，確認日記列表從空白開始。若有異常，可在 Cloudflare 的 Workers & Pages 介面檢查 `web-final-project` 的最新部署版本和 Custom Domain 設定。
+發布後，確認登出狀態下的首頁顯示產品介紹，且「查看使用說明」可開啟[使用說明](https://final.chuen666666.com/?view=guide)。用未登入視窗開啟日記和統計網址，應顯示公開介紹。用全新帳號登入後，確認日記列表從空白開始。若有異常，可在 Cloudflare 的 Workers & Pages 介面檢查 `web-final-project` 的最新部署版本和 Custom Domain 設定。
 
 ## 正式模型與資料庫
 
@@ -33,6 +33,6 @@ Python 同源推論仍可用於[本機模型試閱](../README.md#在本機從前
 
 公開 Web SDK 設定放在 [`frontend/firebase-config.js`](../frontend/firebase-config.js)。Google OAuth client secret 及服務帳號金鑰由雲端管理。若要從獨立試閱網址測試真實登入，先在 Firebase 的 Authorized domains 授權該 hostname。
 
-變更登入設定後，從自訂網域開啟首頁，測試導覽列右上角的「登入」。登入後檢查頭像與帳號日記，再從帳號選單登出，確認回到使用說明。
+變更登入設定後，從自訂網域開啟首頁，測試導覽列右上角的「登入」。登入後檢查頭像與帳號日記，再從帳號選單登出，確認回到公開首頁。
 
 整合方式參考 [Firebase 的 Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin)。

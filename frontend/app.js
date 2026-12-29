@@ -2,6 +2,7 @@ import { createGoogleAuth, googleProfile, loginMessage } from "./google-auth.js"
 import { historyFragment, historyQuery, route } from "./view-utils.js";
 
 const main = document.querySelector("main");
+const introduction = document.querySelector("#introduction");
 const guide = document.querySelector("#guide");
 const diaryContent = document.querySelector("#diary-content");
 const diaryNotice = document.querySelector("#diary-notice");
@@ -70,14 +71,15 @@ async function render({ focus = false } = {}) {
     params = currentParams();
   }
   const view = params.get("view");
-  const showGuide = !accountApi || view === "guide";
+  const showGuide = view === "guide";
   const api = showGuide ? undefined : accountApi;
   if (api !== visibleApi) diaryContent.replaceChildren();
   visibleApi = api;
+  introduction.hidden = showGuide || Boolean(api);
   guide.hidden = !showGuide;
-  diaryContent.hidden = showGuide;
-  diaryNotice.hidden = showGuide || workspace.persistentDiaryEnabled;
-  const activeSection = showGuide ? "guide" : view === "stats" ? "stats" : "home";
+  diaryContent.hidden = !api;
+  diaryNotice.hidden = !api || workspace.persistentDiaryEnabled;
+  const activeSection = showGuide ? "guide" : api && (view === "stats" ? "stats" : "home");
   navigation.querySelectorAll("[data-section]").forEach((item) => {
     const section = item.dataset.section;
     item.hidden = !accountApi && section !== "guide";
@@ -86,7 +88,7 @@ async function render({ focus = false } = {}) {
   });
   main.setAttribute("aria-busy", String(Boolean(api)));
   if (!api) {
-    document.title = "使用說明｜日記與情緒";
+    document.title = showGuide ? "使用說明｜日記與情緒" : "日記與情緒";
     if (focus) main.focus();
     return;
   }
