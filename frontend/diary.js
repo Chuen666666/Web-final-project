@@ -60,21 +60,27 @@ export function filterDiaries(entries, { from = "", to = "", emotion = "" } = {}
 }
 
 export function summarizeDiaries(entries, range) {
-  const selected = filterDiaries(entries, range);
-  const counts = new Map();
-  const labels = new Map();
-  for (const entry of selected) {
-    const group = groupOf(entry);
-    counts.set(group, (counts.get(group) ?? 0) + 1);
-    if (isModelEmotion(group)) labels.set(group, emotionLabel(entry));
+  const groups = new Map();
+  for (const entry of filterDiaries(entries, range)) {
+    const id = groupOf(entry);
+    groups.set(id, { id, name: emotionLabel(entry), count: (groups.get(id)?.count ?? 0) + 1 });
   }
-  const distribution = [...labels]
-    .map(([id, name]) => ({ id, name, count: counts.get(id) ?? 0 }))
-    .sort((a, b) => b.count - a.count);
+  return summarizeGroups([...groups.values()]);
+}
+
+export function summarizeGroups(groups) {
+  const total_diaries = groups.reduce((total, { count }) => total + count, 0);
+  const distribution = groups
+    .filter(({ id }) => isModelEmotion(id))
+    .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
   const analyzed_count = distribution.reduce((total, { count }) => total + count, 0);
-  for (const item of distribution) item.ratio = item.count / analyzed_count;
-  const stateCounts = Object.fromEntries(Object.keys(statuses).map((key) => [key, counts.get(key) ?? 0]));
-  return { total_diaries: selected.length, analyzed_count, distribution, statuses: stateCounts };
+  const counts = Object.fromEntries(groups.map(({ id, count }) => [id, count]));
+  return {
+    total_diaries,
+    analyzed_count,
+    distribution: distribution.map((item) => ({ ...item, ratio: item.count / analyzed_count })),
+    statuses: Object.fromEntries(Object.keys(statuses).map((id) => [id, counts[id] ?? 0])),
+  };
 }
 
 function analysisFor(version, status, result) {
@@ -106,6 +112,10 @@ export function createDiaryApi({ now = () => new Date(), makeId = () => crypto.r
     },
     async summary(range) {
       return summarizeDiaries([...entries.values()], range);
+    },
+    async history(filters) {
+      const all = [...entries.values()];
+      return { entries: structuredClone(filterDiaries(all, filters)), summary: summarizeDiaries(all), after: null };
     },
     async create(payload) {
       const entry = {

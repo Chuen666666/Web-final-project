@@ -1,0 +1,2 @@
+MODEL_NAME = 'Pectics/vad-macbert'
+MODEL_REVISION = 'c795015de67012674fdadf8ef219bbd679e95b37'

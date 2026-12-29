@@ -51,3 +51,22 @@
 - 第一版統計提議以每篇日記的一個主要情緒計入。若採用多標籤模型，保留逐篇標籤，並在接入圖表前定義主要情緒的選擇方式或改用明確的多標籤統計口徑。
 
 本機登入試閱已接上固定版本的 VAD 權重，沿用分類器的 16 格與中性標籤。正式站在登入後於瀏覽器執行量化 ONNX 模型。下一個驗收點是以獨立標註的目標日記評估分類結果。[本機模型試閱](../README.md#在本機從前端跑模型)
+
+## 自行微調與匯出
+
+[訓練入口](../training/finetune_vad.py)預設從正式站使用的公開 MacBERT checkpoint 開始微調。準備已取得訓練授權的 UTF-8 JSONL，先按已知作者或近重複群組切好訓練集和驗證集。每列需要 `text` 以及使用同一數值尺度標註的 `valence`、`arousal`、`dominance`。已知群組時請填 `group_key`。格式如下，分數為示意值。
+
+```json
+{"text":"回到家後，總算有時間休息。","valence":3.8,"arousal":2.4,"dominance":3.2,"group_key":"writer-01"}
+```
+
+私有資料庫的 v001 提供八類情緒標籤。要用這個 VAD 入口，需準備三軸標註；單一類別標籤無法直接作為三軸回歸目標。資料、checkpoint 和匯出模型請放在忽略的 `data/` 或私有語料庫的 `scratch/`。
+
+```sh
+python -m pip install -r requirements-ml.txt
+python -m training.finetune_vad --train data/train.jsonl --validation data/validation.jsonl --dataset-ref v003@COMMIT --output data/vad-finetuned
+python -m pip install onnx==1.24.0 onnxruntime==1.32.0
+python -m scripts.export_browser_model data/vad-finetuned-q8.onnx --checkpoint data/vad-finetuned --gzip
+```
+
+以實際資料版本與提交替換 `v003@COMMIT`。程式儲存驗證集平均絕對誤差最低的 checkpoint、分詞器和 `training-report.json`，其中記錄資料雜湊與訓練參數。要發布自己訓練的版本，先以獨立日記測試集檢查三軸分數、情緒校準與量化誤差，再依[部署說明](deployment.md#正式模型與資料庫)更新瀏覽器資產和版本。執行訓練或匯出指令時，正式站仍在使用已發布的模型。

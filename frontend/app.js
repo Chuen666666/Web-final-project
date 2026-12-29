@@ -1,10 +1,5 @@
-import { createDiaryApi, isModelEmotion, readFilters, summarizeDiaries } from "./diary.js";
-import { renderEntry, renderHome, renderStats } from "./diary-views.js";
 import { createGoogleAuth, googleProfile, loginMessage } from "./google-auth.js";
-import { browserAnalysisEnabled, modelAnalysisEnabled, persistentDiaryEnabled } from "./inference-config.js";
-import { analyzeInBrowser } from "./browser-analysis.js";
-import { createPersistentDiaryApi } from "./persistent-diary.js";
-import { escapeHtml, route } from "./view-utils.js";
+import { route } from "./view-utils.js";
 
 const main = document.querySelector("main");
 const guide = document.querySelector("#guide");
@@ -20,6 +15,7 @@ const accountPanel = document.querySelector("#account-panel");
 const accountPhoto = document.querySelector("#account-photo");
 const accountError = document.querySelector("#account-error");
 let accountApi;
+let workspace;
 let visibleApi;
 let authClientPromise;
 let currentUser;
@@ -30,29 +26,6 @@ async function accountToken(user) {
   const token = await user.getIdToken();
   if (user.uid !== currentUser?.uid) throw new Error("The account changed");
   return token;
-}
-
-async function analyzeWithModel(user, body) {
-  const token = await accountToken(user);
-  const response = await fetch("/api/v1/analysis", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ body }),
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Model analysis failed");
-  const { emotion_id, emotion_name, model_version, taxonomy_version } = await response.json();
-  const validEmotion =
-    emotion_id === null || (isModelEmotion(emotion_id) && typeof emotion_name === "string" && emotion_name.trim());
-  if (
-    !validEmotion ||
-    typeof model_version !== "string" ||
-    !model_version ||
-    typeof taxonomy_version !== "string" ||
-    !taxonomy_version
-  )
-    throw new Error("Invalid model response");
-  return { emotion_id, emotion_name, model_version, taxonomy_version };
 }
 
 function setAccountPanel(open) {
@@ -90,13 +63,12 @@ async function render({ focus = false } = {}) {
   const view = params.get("view");
   const showGuide = !accountApi || view === "guide";
   const api = showGuide ? undefined : accountApi;
-  const link = (page) => escapeHtml(route(page));
   if (api !== visibleApi) diaryContent.replaceChildren();
   visibleApi = api;
   guide.hidden = !showGuide;
   guideSignIn.hidden = Boolean(currentUser);
   diaryContent.hidden = showGuide;
-  diaryNotice.hidden = showGuide || persistentDiaryEnabled;
+  diaryNotice.hidden = showGuide || workspace.persistentDiaryEnabled;
   const activeSection = showGuide ? "guide" : view === "stats" ? "stats" : "home";
   navigation.querySelectorAll("[data-section]").forEach((item) => {
     const section = item.dataset.section;
@@ -112,32 +84,7 @@ async function render({ focus = false } = {}) {
   }
   let html;
   try {
-    if (view === "entry" || view === "edit") {
-      const entry = await api.get(params.get("id"));
-      html = renderEntry(
-        entry,
-        view === "edit",
-        link,
-        modelAnalysisEnabled,
-        persistentDiaryEnabled,
-        browserAnalysisEnabled,
-      );
-    } else {
-      let filters;
-      let error;
-      try {
-        filters = readFilters(params);
-      } catch (problem) {
-        error = problem.message;
-      }
-      if (view === "stats") {
-        const summary = error ? summarizeDiaries([]) : await api.summary({ from: filters.from, to: filters.to });
-        html = renderStats(summary, params, error, link);
-      } else {
-        const [entries, summary] = await Promise.all([error ? [] : api.list(filters), api.summary()]);
-        html = renderHome(entries, summary, params, error, link);
-      }
-    }
+    html = await workspace.renderDiary(api, params);
   } catch {
     html = '<h1>暫時無法開啟日記</h1><button class="secondary" data-action="retry">再試一次</button>';
   }
@@ -166,25 +113,28 @@ function showError(container, error) {
   }
 }
 
-function updateUser(user) {
+async function updateUser(user) {
   const previous = currentUser;
   currentUser = user;
   renderProfile();
   if (previous?.uid === user?.uid) return;
   setAccountPanel(false);
   accountError.hidden = true;
-  const analyzeText = browserAnalysisEnabled
-    ? analyzeInBrowser
-    : modelAnalysisEnabled
-      ? (body) => analyzeWithModel(user, body)
-      : undefined;
-  accountApi =
-    user &&
-    (persistentDiaryEnabled
-      ? createPersistentDiaryApi(() => accountToken(user), analyzeInBrowser)
-      : createDiaryApi({ analyzeText }));
+  accountApi = undefined;
   if (previous) history.replaceState(null, "", "?");
   render();
+  if (!user) return;
+  try {
+    const module = await import("./workspace.js");
+    if (currentUser?.uid !== user.uid) return;
+    workspace = module;
+    accountApi = module.createAccountApi(() => accountToken(user));
+    render();
+  } catch {
+    if (currentUser?.uid !== user.uid) return;
+    accountError.textContent = "暫時無法載入日記。請重新整理後再試。";
+    accountError.hidden = false;
+  }
 }
 
 function startAuth() {
@@ -311,7 +261,7 @@ main.addEventListener("submit", async (event) => {
   try {
     const params = currentParams();
     if (form.dataset.submit === "filter") {
-      const filters = readFilters(values);
+      const filters = workspace.readFilters(values);
       await go(route({ view: params.get("view") === "stats" ? "stats" : "", ...filters }));
       return;
     }

@@ -8,11 +8,11 @@ from threading import Lock
 from time import time
 from urllib.parse import urlsplit
 
+from inference.checkpoint import MODEL_NAME, MODEL_REVISION
+
 
 FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
 ANALYSIS_PATH = '/api/v1/analysis'
-MODEL_NAME = 'Pectics/vad-macbert'
-MODEL_REVISION = 'c795015de67012674fdadf8ef219bbd679e95b37'
 TAXONOMY_VERSION = 'mood-meter-1'
 FIREBASE_PROJECT = 'diary-chuen666666'
 MAX_BODY_BYTES = 32_768

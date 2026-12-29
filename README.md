@@ -32,7 +32,9 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 未登入時，首頁顯示[使用說明](https://final.chuen666666.com/?view=guide)，可查閱操作步驟、分析規格、統計方式與資料保存資訊。從說明頁或導覽列帳號圖示使用 Google 登入，即可開啟「我的日記」和「情緒統計」。登入後仍可從導覽列查看使用說明，登出後會回到使用說明。
 
-正式站登入後會把私人日記和分析結果保存到帳號。點「開始模型分析」後，瀏覽器會下載 MacBERT 的 ONNX 版本，並在裝置內產生情緒標籤。新帳號的日記列表從空白開始。日記存放在 Wrangler 的 `DIARIES` 資料庫。資料流、首次下載量與部署方式見[部署說明](docs/deployment.md)。
+正式站登入後會把私人日記和分析結果保存到帳號。第一次在日記詳情點「開始模型分析」，瀏覽器會自動下載約 94 MB 並在裝置內執行。登入不會觸發模型下載。模型儲存在瀏覽器的網站快取，重新開頁也可重用，實際保留時間由瀏覽器管理。正式站執行的是公開 `Pectics/vad-macbert` 的 ONNX INT8 版本。日記列表每頁載入最多 25 則摘要，開啟單篇才取得全文，統計由資料庫彙總。[部署與模型下載說明](docs/deployment.md)
+
+團隊可用自己的 VAD 標註資料執行微調並匯出 ONNX。請參考[訓練與匯出步驟](docs/model.md#自行微調與匯出)。
 
 語料爬蟲（`crawler/`）已可從設定好授權依據的來源蒐集日記，輸出研究語料欄位，原始輸出預設依來源與批次寫到資料 repo 的 `raw/<來源>/<批次>.jsonl`，用法見 [crawler/README.md](crawler/README.md)；第一個來源是 MIT 授權的中文情緒對話資料集，設定見 [crawler/sources.json](crawler/sources.json)；仍在尋找授權允許的日記來源。爬蟲已用公開練習網站與 RSS 測試，測試輸出不納入訓練語料。正式站使用瀏覽器 MacBERT 與 D1，Python 推論版仍可在本機測試。
 

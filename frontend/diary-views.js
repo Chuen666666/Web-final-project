@@ -54,7 +54,7 @@ function filters(values, link, { stats = false, labels = [] } = {}) {
   </form>`;
 }
 
-export function renderHome(entries, summary, values, error, link) {
+export function renderHome({ entries, summary, after }, values, error, link, conditions) {
   return `${heading("我的日記", "寫下今天發生的事，回顧自己在文字中表達的情緒。")}
     <div class="home-grid">${journalForm(undefined, link)}
       <section class="panel snapshot" aria-labelledby="snapshot-title">
@@ -65,7 +65,7 @@ export function renderHome(entries, summary, values, error, link) {
       </section>
     </div>
     <section class="panel history" aria-labelledby="history-title">
-      <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">${entries.length} 篇</span></div>
+      <div class="panel-heading"><h2 id="history-title">日記歷史</h2><span class="caption">本頁 ${entries.length} 篇</span></div>
       ${filters(values, link, { labels: summary.distribution })}
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
       ${
@@ -79,7 +79,15 @@ export function renderHome(entries, summary, values, error, link) {
         </a></li>`,
               )
               .join("")}</ul>`
-          : `<p class="empty padded">${hasFilters(values) ? "沒有符合條件的日記。" : "還沒有日記。可以從上方寫下第一篇。"}</p>`
+          : `<p class="empty padded">${hasFilters(values) || values.get("after") ? "本頁沒有符合條件的日記。" : "還沒有日記。可以從上方寫下第一篇。"}</p>`
+      }
+      ${
+        after || values.get("after")
+          ? `<nav class="history-pages" aria-label="日記分頁">
+        ${values.get("after") ? `<a data-nav href="${link(conditions)}">回到最新日記</a>` : ""}
+        ${after ? `<a data-nav href="${link({ ...conditions, after })}">較早的日記</a>` : ""}
+      </nav>`
+          : ""
       }
     </section>`;
 }
@@ -109,12 +117,12 @@ export function renderEntry(entry, edit, link, useModel, persistent = false, bro
   const message =
     {
       not_requested: "這個版本尚未分析。",
-      pending: "正在分析這個版本…",
+      pending: browserModel ? "正在載入模型並分析。如果是首次使用，瀏覽器會自動下載模型。" : "正在分析這個版本…",
       failed: "分析暫時失敗，可以重試。",
       unclassified: "這篇日記目前沒有可採用的情緒標籤。",
     }[group] ?? "這是目前日記版本的模型結果。";
   const caption = browserModel
-    ? "在這台裝置執行 MacBERT。首次分析需下載約 120 MB 的模型和執行檔。"
+    ? "第一次按下「開始模型分析」時，瀏覽器會自動下載約 94 MB。快取有效時，之後可直接使用。"
     : useModel
       ? "由 MacBERT 模型分析日記中的情緒，可供個人回顧。"
       : "此環境尚未啟用模型分析。";

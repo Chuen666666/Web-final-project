@@ -1,16 +1,13 @@
-import { filterDiaries, summarizeDiaries } from "./diary.js";
-
 const errors = {
   invalid_diary: "請確認日記日期、標題和內容。",
   sign_in_required: "登入已過期。請重新登入後再試。",
   stale_diary: "日記已在其他分頁更新，請重新開啟後再試。",
   not_found: "找不到這篇日記。",
-  model_unavailable: "模型服務目前無法連線，請稍後再試。",
+  invalid_cursor: "這個分頁連結已失效。請回到最新日記。",
 };
 
 export function createPersistentDiaryApi(getToken, infer) {
   const base = "/api/v1/diaries";
-  let reading;
   const pending = new Map();
 
   async function request(path = "", { method = "GET", payload } = {}) {
@@ -24,31 +21,13 @@ export function createPersistentDiaryApi(getToken, infer) {
     throw error;
   }
 
-  async function readPages() {
-    const entries = [];
-    let after = null;
-    do {
-      const page = await request(after ? "?after=" + encodeURIComponent(after) : "");
-      entries.push(...page.entries);
-      after = page.after;
-    } while (after);
-    return entries;
-  }
-
-  function all() {
-    reading ??= readPages().finally(() => {
-      reading = undefined;
-    });
-    return reading;
-  }
-
   const pathFor = (id) => "/" + encodeURIComponent(id);
   return {
-    async list(filters) {
-      return filterDiaries(await all(), filters);
+    history({ from = "", to = "", emotion = "", after = "" } = {}) {
+      return request("/history?" + new URLSearchParams({ from, to, emotion, after }));
     },
-    async summary(range) {
-      return summarizeDiaries(await all(), range);
+    summary({ from = "", to = "" } = {}) {
+      return request("/summary?" + new URLSearchParams({ from, to }));
     },
     async get(id) {
       if (!id) return undefined;
