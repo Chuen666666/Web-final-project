@@ -268,19 +268,21 @@ main:focus {
   color: var(--muted);
   font-size: 1.06rem;
 }
-.introduction-link {
+.action-link {
   display: inline-flex;
   align-items: center;
   gap: 0.6em;
   min-height: 2.75rem;
-  margin-top: 1.4rem;
   padding: 0.45rem 0.9rem;
   border-radius: 4px;
   font-weight: 680;
   text-decoration: none;
 }
-.introduction-link:hover {
+.action-link:hover {
   color: white;
+}
+.introduction-copy .action-link {
+  margin-top: 1.4rem;
 }
 .introduction-photo {
   display: block;
@@ -377,12 +379,25 @@ main:focus {
   font-size: 0.875rem;
   font-weight: 650;
 }
-.home-grid,
+.dashboard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.dashboard-grid,
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   align-items: start;
   gap: 1.1rem;
+}
+.dashboard-grid {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  grid-template-areas: "history snapshot";
+}
+.snapshot {
+  grid-area: snapshot;
 }
 .editor,
 .snapshot,
@@ -390,8 +405,8 @@ main:focus {
 .detail-analysis {
   padding: clamp(1rem, 2.1vw, 1.65rem);
 }
-.editor form {
-  margin-top: 1.15rem;
+.editor {
+  max-width: 54rem;
 }
 .journal-fields {
   min-width: 0;
@@ -534,7 +549,7 @@ button {
   white-space: nowrap;
 }
 .history {
-  margin-top: 1.2rem;
+  grid-area: history;
   scroll-margin-top: 1rem;
 }
 .history > .panel-heading,
@@ -696,11 +711,6 @@ footer {
   font-size: 0.875rem;
 }
 
-@media (max-width: 64rem) {
-  .home-grid {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  }
-}
 @media (max-width: 50rem) {
   .introduction-layout,
   .guide-grid {
@@ -714,9 +724,12 @@ footer {
   .workspace {
     padding-top: 0.85rem;
   }
-  .home-grid,
+  .dashboard-grid,
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-grid {
+    grid-template-areas: "snapshot" "history";
   }
   .detail-grid {
     grid-template-areas: "analysis" "content";
@@ -735,6 +748,10 @@ footer {
   }
   .account {
     grid-area: 1 / 2;
+  }
+  .history .filters > label,
+  .history .emotion-filter {
+    flex-basis: calc(50% - 0.35rem);
   }
 }
 @media (max-width: 24rem) {

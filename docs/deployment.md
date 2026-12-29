@@ -33,6 +33,6 @@ Python 同源推論仍可用於[本機模型試閱](../README.md#在本機從前
 
 公開 Web SDK 設定放在 [`frontend/firebase-config.js`](../frontend/firebase-config.js)。Google OAuth client secret 及服務帳號金鑰由雲端管理。若要從獨立試閱網址測試真實登入，先在 Firebase 的 Authorized domains 授權該 hostname。
 
-變更登入設定後，從自訂網域開啟首頁，測試導覽列右上角的「登入」。登入後檢查頭像與帳號日記，再從帳號選單登出，確認回到公開首頁。
+變更登入設定後，從自訂網域開啟首頁，測試導覽列右上角的「登入」。登入後確認日記列表與情緒概覽會顯示，「撰寫新日記」能開啟獨立表單。從帳號選單登出後，確認回到公開首頁。
 
 整合方式參考 [Firebase 的 Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin)。
