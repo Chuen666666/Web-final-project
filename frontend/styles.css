@@ -588,6 +588,34 @@ button {
   padding: 0.75rem 1.25rem;
   border-top: 1px solid var(--line);
 }
+.analysis-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  padding: 0.15rem 1.25rem 0.9rem;
+}
+.selectable-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.diary-select {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.diary-select input {
+  width: 1.1rem;
+  min-height: auto;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--brand);
+}
+.selectable-entry .entry-row {
+  padding-left: 0;
+}
 .entry-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

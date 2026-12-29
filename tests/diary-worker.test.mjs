@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { diaryWorker } from "../edge/worker.js";
+import { modelGeneration, modelVersion, taxonomyVersion } from "../frontend/model-metadata.js";
 
 const migration = readFileSync(new URL("../migrations/0001_diaries.sql", import.meta.url), "utf8");
 
@@ -54,6 +55,39 @@ test("saved diaries and client model results stay with their owner and current v
     const read = await (await call(path)).json();
     assert.equal(read.analysis.emotion_name, "平靜");
     assert.equal(read.analysis.diary_version, 1);
+    assert.equal(read.analysis.model_generation, 1);
+    sqlite
+      .prepare(
+        "UPDATE diaries SET analysis_result = json_remove(analysis_result, '$.model_generation', '$.analysis_id') WHERE id = ?",
+      )
+      .run(id);
+    assert.equal((await call("/older-analyses", "")).status, 401);
+    assert.deepEqual((await (await call("/older-analyses", "bob")).json()).entries, []);
+    assert.deepEqual((await (await call("/older-analyses")).json()).entries, [{ id, version: 1 }]);
+    const updatedResult = {
+      version: 1,
+      emotion_id: "vad-2-2",
+      model_version: modelVersion,
+      taxonomy_version: taxonomyVersion,
+      model_generation: modelGeneration,
+      previous_analysis_id: null,
+    };
+    const end = path + "/analyses";
+    assert.equal((await call(end, "alice", "POST", { ...updatedResult, model_generation: 1 })).status, 409);
+    assert.equal((await call(end, "alice", "POST", { version: 1, failed: true })).status, 200);
+    assert.equal((await (await call(path)).json()).analysis.emotion_name, "平靜");
+    const firstReanalysis = await (await call(end, "alice", "POST", updatedResult)).json();
+    assert.equal(firstReanalysis.analysis.model_generation, modelGeneration);
+    assert.ok(firstReanalysis.analysis.analysis_id);
+    assert.deepEqual((await (await call("/older-analyses")).json()).entries, []);
+    assert.equal((await call(end, "alice", "POST", updatedResult)).status, 409);
+    const repeated = await (
+      await call(end, "alice", "POST", {
+        ...updatedResult,
+        previous_analysis_id: firstReanalysis.analysis.analysis_id,
+      })
+    ).json();
+    assert.notEqual(repeated.analysis.analysis_id, firstReanalysis.analysis.analysis_id);
     assert.equal((await call("/history", "")).status, 401);
     assert.equal((await call("/summary", "")).status, 401);
     assert.equal((await call("/history?after=invalid")).status, 400);

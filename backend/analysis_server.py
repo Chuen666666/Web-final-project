@@ -8,25 +8,42 @@ from threading import Lock
 from time import time
 from urllib.parse import urlsplit
 
+from inference.calibration import calibrate
 from inference.checkpoint import MODEL_NAME, MODEL_REVISION
+from inference.mood_meter import classify_mood
 
 
 FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
 ANALYSIS_PATH = '/api/v1/analysis'
 TAXONOMY_VERSION = 'mood-meter-1'
+MODEL_GENERATION = 2
+TITLE_WEIGHT = 0.15
 FIREBASE_PROJECT = 'diary-chuen666666'
 MAX_BODY_BYTES = 32_768
 MAX_DIARY_LENGTH = 5_000
+MAX_TITLE_LENGTH = 80
 
 
-def summarize_analysis(analyzer, body):
+def summarize_analysis(analyzer, body, title=''):
     article = analyzer.analyze(body, article_id='request')['aggregation']['article']
     mood = article['mood']
+    if title.strip():
+        try:
+            title_scores = analyzer.analyze(title, article_id='title')['aggregation']['article']
+        except ValueError:
+            title_scores = None
+        if title_scores:
+            valence, arousal = (
+                article[axis] * (1 - TITLE_WEIGHT) + title_scores[axis] * TITLE_WEIGHT
+                for axis in ('valence', 'arousal')
+            )
+            mood = classify_mood(**calibrate(valence, arousal))
     emotion_id = 'neutral' if mood['row'] is None else f'vad-{mood["row"]}-{mood["column"]}'
     return {
         'emotion_id': emotion_id,
         'emotion_name': mood['emotion'],
         'model_version': f'{MODEL_NAME}@{MODEL_REVISION}',
+        'model_generation': MODEL_GENERATION,
         'taxonomy_version': TAXONOMY_VERSION,
     }
 
@@ -94,13 +111,17 @@ class AnalysisHandler(SimpleHTTPRequestHandler):
             body = payload.get('body') if isinstance(payload, dict) else None
             if not isinstance(body, str) or not body.strip() or len(body) > MAX_DIARY_LENGTH:
                 raise ValueError
+            title = payload.get('title', '')
+            if not isinstance(title, str) or len(title) > MAX_TITLE_LENGTH:
+                raise ValueError
             body.encode('utf-8')
+            title.encode('utf-8')
         except (ValueError, RecursionError, TimeoutError):
             return self.send_json(HTTPStatus.BAD_REQUEST, {'code': 'invalid_diary'})
 
         try:
             with self.analysis_lock:
-                result = summarize_analysis(self.analyzer, body)
+                result = summarize_analysis(self.analyzer, body, title)
         except Exception:
             return self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {'code': 'analysis_failed'})
         return self.send_json(HTTPStatus.OK, result)

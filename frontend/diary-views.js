@@ -1,4 +1,5 @@
 import { emotionLabel, groupOf, statuses, today } from "./diary.js";
+import { modelGeneration, olderAnalysis } from "./model-metadata.js";
 import { escapeHtml as e, historyFragment, selectOptions, timeTag } from "./view-utils.js";
 
 const percent = new Intl.NumberFormat("zh-TW", { style: "percent", maximumFractionDigits: 1 });
@@ -62,7 +63,11 @@ function filters(values, link, { stats = false, labels = [] } = {}) {
   </form>`;
 }
 
-export function renderHome({ entries, summary, after }, values, error, link, conditions) {
+function generationText(analysis) {
+  return `第 ${analysis.model_generation ?? 1} 代`;
+}
+
+export function renderHome({ entries, summary, after }, values, error, link, conditions, useModel) {
   const previewLimit = 3;
   const historyContext = { ...conditions, after: values.get("after") ?? "" };
   return `<header class="page-heading dashboard-heading">
@@ -75,19 +80,32 @@ export function renderHome({ entries, summary, after }, values, error, link, con
         <p class="coverage"><strong>${summary.analyzed_count}</strong><span> / ${summary.total_diaries} 篇有情緒結果</span></p>
         ${bars(summary, previewLimit)}
         ${summary.distribution.length > previewLimit ? `<p class="caption">顯示篇數最多的 ${previewLimit} 種情緒。</p>` : ""}
+        ${useModel ? `<p class="caption">目前模型為第 ${modelGeneration} 代。</p>` : ""}
       </section>
     <section class="panel history" id="diary-history" tabindex="-1" aria-labelledby="history-title">
       <div class="panel-heading"><h2 id="history-title">日記列表</h2><span class="caption">本頁 ${entries.length} 篇</span></div>
       ${filters(values, link, { labels: summary.distribution })}
+      ${
+        useModel && summary.total_diaries
+          ? `<div class="analysis-tools" role="group" aria-label="批次重新分析">
+        <button type="button" class="secondary" data-action="select-older">全選舊模型結果</button>
+        <button type="button" class="secondary" data-action="reanalyze-selection" disabled>重新分析所選</button>
+        <button type="button" class="secondary" data-action="clear-selection" disabled>清除選取</button>
+        <span class="caption" id="selection-count" role="status">已選 0 篇</span>
+      </div>`
+          : ""
+      }
       ${error ? `<p class="form-error padded" role="alert">${e(error)}</p>` : ""}
       ${
         entries.length
           ? `<ul class="entries" role="list">${entries
               .map(
                 (entry) => `
-        <li><a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id, ...historyContext })}">
+        <li${useModel ? ' class="selectable-entry"' : ""}>
+          ${useModel ? `<label class="diary-select"><input type="checkbox" aria-label="選取 ${e(entry.title || "未命名日記")}" data-select-diary="${e(entry.id)}" data-version="${entry.version}"></label>` : ""}
+          <a data-nav class="entry-row" href="${link({ view: "entry", id: entry.id, ...historyContext })}">
           <div class="entry-copy"><h3>${e(entry.title || "未命名日記")}</h3><p>${e(entry.body.slice(0, 110))}</p></div>
-          <div class="entry-meta">${badge(entry)}${timeTag(entry.entry_date)}</div>
+          <div class="entry-meta">${badge(entry)}${entry.analysis?.status === "succeeded" ? `<span class="caption">${e(generationText(entry.analysis))}</span>` : ""}${timeTag(entry.entry_date)}</div>
         </a></li>`,
               )
               .join("")}</ul>`
@@ -136,25 +154,28 @@ export function renderEntry(entry, edit, link, useModel, persistent, browserMode
       back
     );
   const group = groupOf(entry);
-  const canAnalyze = useModel && (group === "not_requested" || group === "failed");
-  const message =
-    {
-      not_requested: "這個版本尚未分析。",
-      pending: browserModel ? "正在載入模型並分析。如果是首次使用，瀏覽器會自動下載模型。" : "正在分析這個版本…",
-      failed: "分析暫時失敗，可以重試。",
-      unclassified: "這篇日記目前沒有可採用的情緒標籤。",
-    }[group] ?? "這是目前日記版本的模型結果。";
+  const hasResult = entry.analysis.status === "succeeded";
+  const busy = group === "pending" || entry.analysis_pending;
+  const canAnalyze = useModel && !busy;
+  const message = entry.analysis_pending
+    ? "正在重新分析，完成前會保留上一次的結果。"
+    : ({
+        not_requested: "這個版本尚未分析。",
+        pending: browserModel ? "正在準備模型並分析這篇日記…" : "正在分析這個版本…",
+        failed: "分析暫時失敗，可以重試。",
+        unclassified: "這篇日記目前沒有可採用的情緒標籤。",
+      }[group] ?? (olderAnalysis(entry.analysis) ? "這是舊世代的模型結果。" : "這是目前日記版本的模型結果。"));
   const caption = !useModel
     ? "此環境尚未啟用模型分析。"
-    : canAnalyze && browserModel
-      ? "第一次按下「開始模型分析」時，瀏覽器會自動下載約 94 MB。快取有效時，之後可直接使用。"
-      : "";
-  const analyzeLabel = group === "failed" ? "重試分析" : "開始模型分析";
+    : hasResult
+      ? `本篇使用${generationText(entry.analysis)}模型，目前為第 ${modelGeneration} 代。`
+      : `目前模型為第 ${modelGeneration} 代。`;
+  const analyzeLabel = hasResult ? "重新分析" : group === "failed" ? "重試分析" : "開始模型分析";
 
   return `${back}
     ${
       edit
-        ? heading("編輯日記", "儲存新版後，可重新執行情緒分析。") + journalForm(entry, link, drafts)
+        ? heading("編輯日記", useModel ? "儲存新版後會自動分析。" : "") + journalForm(entry, link, drafts)
         : `
       <header class="page-heading"><h1>${e(entry.title || "未命名日記")}</h1><p>${timeTag(entry.entry_date)}</p></header>
       <div class="detail-grid">
@@ -163,12 +184,13 @@ export function renderEntry(entry, edit, link, useModel, persistent, browserMode
           <p role="status">${message}</p>
           ${caption ? `<p class="caption">${caption}</p>` : ""}
           ${canAnalyze ? `<button class="primary" data-action="analyze" data-version="${entry.version}">${analyzeLabel}</button>` : ""}
+          <p class="form-error" role="alert" hidden></p>
         </section>
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>
           <p class="entry-body">${e(entry.body)}</p>
           <details class="delete"><summary>刪除日記</summary><p>${persistent ? "這篇日記和情緒結果將從帳號移除。" : "刪除後，這篇日記和分析會從本次試閱移除。"}</p>
             <button class="secondary" data-action="delete" data-version="${entry.version}">確認刪除</button></details>
         </article>
-      </div><p class="form-error" role="alert" hidden></p>`
+      </div>`
     }`;
 }

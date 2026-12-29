@@ -1,7 +1,11 @@
+import { withPendingAnalysis } from "./diary.js";
+
 const errors = {
   invalid_diary: "請確認日記日期、標題和內容。",
   sign_in_required: "登入已過期。請重新登入後再試。",
   stale_diary: "日記已在其他分頁更新，請重新開啟後再試。",
+  stale_analysis: "這篇日記的分析已更新，請查看最新結果後再試。",
+  model_outdated: "已有新版模型。請重新整理頁面後再分析。",
   not_found: "找不到這篇日記。",
   invalid_cursor: "這個分頁連結已失效。請回到最新日記。",
 };
@@ -22,21 +26,30 @@ export function createPersistentDiaryApi(getToken, infer) {
   }
 
   const pathFor = (id) => "/" + encodeURIComponent(id);
+  const jobKey = (id, version) => `${id}:${version}`;
+  const projected = (entry) => (pending.has(jobKey(entry.id, entry.version)) ? withPendingAnalysis(entry) : entry);
   return {
-    history({ from = "", to = "", emotion = "", after = "" } = {}) {
-      return request("/history?" + new URLSearchParams({ from, to, emotion, after }));
+    async history({ from = "", to = "", emotion = "", after = "" } = {}) {
+      const page = await request("/history?" + new URLSearchParams({ from, to, emotion, after }));
+      return { ...page, entries: page.entries.map(projected) };
     },
     summary({ from = "", to = "" } = {}) {
       return request("/summary?" + new URLSearchParams({ from, to }));
     },
+    async olderAnalyses() {
+      const entries = [];
+      let after = "";
+      do {
+        const page = await request("/older-analyses?" + new URLSearchParams({ after }));
+        entries.push(...page.entries);
+        after = page.after;
+      } while (after);
+      return entries;
+    },
     async get(id) {
       if (!id) return undefined;
       try {
-        const entry = await request(pathFor(id));
-        if (pending.get(id) === entry.version && entry.analysis.status !== "succeeded") {
-          entry.analysis.status = "pending";
-        }
-        return entry;
+        return projected(await request(pathFor(id)));
       } catch (error) {
         if (error.status !== 404) throw error;
         return undefined;
@@ -51,27 +64,37 @@ export function createPersistentDiaryApi(getToken, infer) {
     remove(id, version) {
       return request(pathFor(id), { method: "DELETE", payload: { version } });
     },
-    async analyze(id, version) {
-      if (pending.has(id)) return;
-      pending.set(id, version);
-      try {
-        const entry = await request(pathFor(id));
+    analyze(id, version, { replace = false, savedEntry } = {}) {
+      const key = jobKey(id, version);
+      if (pending.has(key)) return pending.get(key);
+      const job = (async () => {
+        const entry = savedEntry ?? (await request(pathFor(id)));
         if (entry.version !== version) throw new Error(errors.stale_diary);
-        if (entry.analysis.status === "succeeded") return;
+        const alreadyAnalyzed = entry.analysis.status === "succeeded";
+        if (alreadyAnalyzed && !replace) return entry;
         let result;
         try {
-          result = await infer(entry.body);
+          result = await infer(entry.body, entry.title);
         } catch (error) {
-          await request(pathFor(id) + "/analyses", { method: "POST", payload: { version, failed: true } });
+          if (!alreadyAnalyzed) {
+            await request(pathFor(id) + "/analyses", { method: "POST", payload: { version, failed: true } });
+          }
           throw error;
         }
-        await request(pathFor(id) + "/analyses", {
+        return request(pathFor(id) + "/analyses", {
           method: "POST",
-          payload: { version, emotion_id: result.emotion_id },
+          payload: {
+            version,
+            emotion_id: result.emotion_id,
+            model_version: result.model_version,
+            taxonomy_version: result.taxonomy_version,
+            model_generation: result.model_generation,
+            ...(alreadyAnalyzed ? { previous_analysis_id: entry.analysis.analysis_id ?? null } : {}),
+          },
         });
-      } finally {
-        pending.delete(id);
-      }
+      })().finally(() => pending.delete(key));
+      pending.set(key, job);
+      return job;
     },
   };
 }

@@ -1,4 +1,4 @@
-import { modelResult } from "./model-metadata.js";
+import { modelResult, olderAnalysis } from "./model-metadata.js";
 
 export const statuses = { not_requested: "待分析", pending: "分析中", failed: "分析失敗", unclassified: "未判定" };
 export const isModelEmotion = (id) => id === "neutral" || (typeof id === "string" && /^vad-[0-3]-[0-3]$/.test(id));
@@ -87,6 +87,12 @@ function analysisFor(version, status, result) {
   return { emotion_id: null, ...result, diary_version: version, status };
 }
 
+export function withPendingAnalysis(entry) {
+  return entry.analysis.status === "succeeded"
+    ? { ...entry, analysis_pending: true }
+    : { ...entry, analysis: { ...entry.analysis, status: "pending" } };
+}
+
 function validate({ entry_date, title = "", body }) {
   const clean = { entry_date, title: title.trim(), body: body.trim() };
   if (!validDate(entry_date)) throw new Error("請選擇有效的日記日期。");
@@ -97,6 +103,9 @@ function validate({ entry_date, title = "", body }) {
 
 export function createDiaryApi({ now = () => new Date(), makeId = () => crypto.randomUUID(), analyzeText } = {}) {
   const entries = new Map();
+  const pending = new Map();
+  const projected = (entry) => (pending.has(entry) ? withPendingAnalysis(entry) : entry);
+  const allEntries = () => [...entries.values()].map(projected);
   function current(id, version) {
     const entry = entries.get(id);
     if (!entry || entry.version !== version) throw new Error("日記已更新或刪除，請重新開啟後再試。");
@@ -105,17 +114,22 @@ export function createDiaryApi({ now = () => new Date(), makeId = () => crypto.r
 
   return {
     async list(filters) {
-      return structuredClone(filterDiaries([...entries.values()], filters));
+      return structuredClone(filterDiaries(allEntries(), filters));
     },
     async get(id) {
-      return structuredClone(entries.get(id));
+      return structuredClone(projected(entries.get(id)));
     },
     async summary(range) {
-      return summarizeDiaries([...entries.values()], range);
+      return summarizeDiaries(allEntries(), range);
     },
     async history(filters) {
-      const all = [...entries.values()];
+      const all = allEntries();
       return { entries: structuredClone(filterDiaries(all, filters)), summary: summarizeDiaries(all), after: null };
+    },
+    async olderAnalyses() {
+      return [...entries.values()]
+        .filter(({ analysis }) => olderAnalysis(analysis))
+        .map(({ id, version }) => ({ id, version }));
     },
     async create(payload) {
       const entry = {
@@ -143,18 +157,25 @@ export function createDiaryApi({ now = () => new Date(), makeId = () => crypto.r
       current(id, version);
       entries.delete(id);
     },
-    async analyze(id, version) {
+    async analyze(id, version, { replace = false } = {}) {
       if (!analyzeText) throw new Error("此環境尚未啟用模型分析。");
       const entry = current(id, version);
-      if (["pending", "succeeded"].includes(entry.analysis.status)) return;
-      entry.analysis = analysisFor(version, "pending");
-      let result;
-      try {
-        result = analysisFor(version, "succeeded", await analyzeText(entry.body));
-      } catch {
-        result = analysisFor(version, "failed");
-      }
-      if (entries.get(id) === entry) entry.analysis = result;
+      if (pending.has(entry)) return pending.get(entry);
+      const alreadyAnalyzed = entry.analysis.status === "succeeded";
+      if (alreadyAnalyzed && !replace) return structuredClone(entry);
+      const job = (async () => {
+        let result;
+        try {
+          result = analysisFor(version, "succeeded", await analyzeText(entry.body, entry.title));
+        } catch (error) {
+          if (alreadyAnalyzed) throw error;
+          result = analysisFor(version, "failed");
+        }
+        if (entries.get(id) === entry) entry.analysis = result;
+        return structuredClone(entry);
+      })().finally(() => pending.delete(entry));
+      pending.set(entry, job);
+      return job;
     },
   };
 }

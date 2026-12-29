@@ -1,6 +1,13 @@
 import { firebaseConfig } from "../frontend/firebase-config.js";
 import { readFilters, statuses, summarizeGroups } from "../frontend/diary.js";
-import { modelAssets, modelResult } from "../frontend/model-metadata.js";
+import {
+  modelAssets,
+  modelGeneration,
+  modelResult,
+  modelSha256,
+  modelVersion,
+  taxonomyVersion,
+} from "../frontend/model-metadata.js";
 
 const pageSize = 50;
 const historySize = 25;
@@ -146,11 +153,68 @@ async function fetchReleaseAsset(name, method, ttl) {
   });
 }
 
+async function saveAnalysis(db, owner, row, payload) {
+  const result = modelResult(payload.emotion_id);
+  if (!result && payload.failed !== true) return failure(400, "invalid_analysis");
+  const replacing = Object.hasOwn(payload, "previous_analysis_id");
+  const legacy = [payload.model_version, payload.model_generation, payload.taxonomy_version].every(
+    (value) => value === undefined,
+  );
+  const currentModel =
+    payload.model_version === modelVersion &&
+    payload.model_generation === modelGeneration &&
+    payload.taxonomy_version === taxonomyVersion;
+  if (result && !currentModel && !(legacy && !replacing && modelGeneration === 2)) {
+    return failure(409, "model_outdated");
+  }
+  if (replacing) {
+    const previous = row.analysis_status === "succeeded" ? JSON.parse(row.analysis_result) : null;
+    if (!result || !previous || (previous.analysis_id ?? null) !== payload.previous_analysis_id) {
+      return failure(409, "stale_analysis");
+    }
+  } else if (row.analysis_status === "succeeded") {
+    return json(diaryJson(row));
+  }
+  const analysis = result && {
+    ...result,
+    model_generation: legacy ? 1 : modelGeneration,
+    analysis_id: crypto.randomUUID(),
+  };
+  const condition = replacing
+    ? "analysis_status = 'succeeded' AND analysis_result IS ?"
+    : "analysis_status != 'succeeded'";
+  const saved = await db
+    .prepare(
+      `UPDATE diaries SET analysis_status = ?, analysis_result = ?
+       WHERE owner_id = ? AND id = ? AND version = ? AND ${condition}
+       RETURNING *`,
+    )
+    .bind(
+      analysis ? "succeeded" : "failed",
+      analysis ? JSON.stringify(analysis) : null,
+      owner,
+      row.id,
+      row.version,
+      ...(replacing ? [row.analysis_result] : []),
+    )
+    .first();
+  if (saved) return json(diaryJson(saved));
+  const current = await db
+    .prepare("SELECT * FROM diaries WHERE owner_id = ? AND id = ? AND version = ?")
+    .bind(owner, row.id, row.version)
+    .first();
+  if (!current) return failure(409, "stale_diary");
+  return replacing ? failure(409, "stale_analysis") : json(diaryJson(current));
+}
+
 export function diaryWorker({ authorize = firebaseOwner } = {}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
       const path = url.pathname;
+      if (path === "/models/manifest.json" && request.method === "GET") {
+        return json({ assets: modelAssets, sha256: modelSha256, generation: modelGeneration });
+      }
       const modelPrefix = [modelAssets, legacyModelAssets].find((prefix) => path.startsWith(prefix));
       const asset = modelPrefix ? path.slice(modelPrefix.length) : "";
       if (modelFiles.has(asset) && (request.method === "GET" || request.method === "HEAD")) {
@@ -187,7 +251,7 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
       const match = /^\/api\/v1\/diaries(?:\/([^/]+)(\/analyses)?)?$/.exec(path);
       if (!match) return failure(404, "not_found");
       const [, id, analysis] = match;
-      const dashboard = !analysis && (id === "history" || id === "summary");
+      const dashboard = !analysis && (id === "history" || id === "summary" || id === "older-analyses");
       if (id && !dashboard && !idPattern.test(id)) return failure(404, "not_found");
       let owner;
       try {
@@ -201,6 +265,20 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
       try {
         if (dashboard) {
           if (request.method !== "GET") return failure(405, "method_not_allowed");
+          const cursor = url.searchParams.get("after") ?? "";
+          if (id === "older-analyses") {
+            if (cursor && !idPattern.test(cursor)) return failure(400, "invalid_cursor");
+            const { results } = await db
+              .prepare(
+                `SELECT id, version FROM diaries WHERE owner_id = ? AND id > ? AND analysis_status = 'succeeded'
+                 AND COALESCE(json_extract(analysis_result, '$.model_generation'), 1) < ?
+                 ORDER BY id LIMIT ?`,
+              )
+              .bind(owner, cursor, modelGeneration, pageSize + 1)
+              .all();
+            const entries = results.slice(0, pageSize);
+            return json({ entries, after: results.length > pageSize ? entries.at(-1).id : null });
+          }
           let filters;
           try {
             filters = readFilters(url.searchParams);
@@ -208,7 +286,6 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
             return failure(400, "invalid_diary");
           }
           if (id === "summary") return json(await diarySummary(db, owner, filters));
-          const cursor = url.searchParams.get("after") ?? "";
           if (cursor && (!cursorPattern.test(cursor) || !idPattern.test(cursor.split("|").at(-1)))) {
             return failure(400, "invalid_cursor");
           }
@@ -250,26 +327,7 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
         }
         const payload = await readBody(request);
         if (row.version !== payload?.version) return failure(409, "stale_diary");
-        if (analysis) {
-          const result = modelResult(payload.emotion_id);
-          if (!result && payload.failed !== true) return failure(400, "invalid_analysis");
-          if (row.analysis_status === "succeeded") return json(diaryJson(row));
-          const saved = await db
-            .prepare(
-              `
-            UPDATE diaries SET analysis_status = ?, analysis_result = ?
-            WHERE owner_id = ? AND id = ? AND version = ? AND analysis_status != 'succeeded' RETURNING *
-          `,
-            )
-            .bind(result ? "succeeded" : "failed", result ? JSON.stringify(result) : null, owner, id, row.version)
-            .first();
-          if (saved) return json(diaryJson(saved));
-          const current = await db
-            .prepare("SELECT * FROM diaries WHERE owner_id = ? AND id = ? AND version = ?")
-            .bind(owner, id, row.version)
-            .first();
-          return current ? json(diaryJson(current)) : failure(409, "stale_diary");
-        }
+        if (analysis) return await saveAnalysis(db, owner, row, payload);
         if (request.method === "DELETE") {
           const removed = await db
             .prepare("DELETE FROM diaries WHERE owner_id = ? AND id = ? AND version = ? RETURNING id")

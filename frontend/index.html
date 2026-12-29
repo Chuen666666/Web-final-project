@@ -51,6 +51,8 @@
         <strong>本機試閱</strong>
         <span>日記暫存於此分頁，重新整理後會清除。</span>
       </div>
+      <p id="model-notice" class="notice" role="status" hidden></p>
+      <p id="batch-notice" class="notice" role="status" hidden></p>
       <main id="main" tabindex="-1">
         <article id="introduction" aria-labelledby="introduction-title">
           <div class="introduction-layout">
@@ -101,7 +103,7 @@
                 </li>
                 <li>
                   <strong>分析情緒</strong>
-                  <p>在日記詳情點「開始模型分析」。編輯內容後，可重新分析新版日記。</p>
+                  <p>儲存新日記或編輯後，會自動分析。你也可以在日記詳情隨時點「重新分析」。</p>
                 </li>
                 <li>
                   <strong>回顧與篩選</strong>
@@ -118,11 +120,14 @@
                 </div>
                 <div>
                   <dt>情緒模型</dt>
-                  <dd>MacBERT 以中文為主，每篇最多一個主要情緒標籤。中性也是有效結果，文字不足時可能顯示未判定。</dd>
+                  <dd>MacBERT 以中文為主，分析以內文為主、標題為輔，每篇最多顯示一個主要情緒。</dd>
                 </div>
                 <div>
-                  <dt>首次分析</dt>
-                  <dd>第一次按「開始模型分析」會自動下載約 94 MB，由瀏覽器在裝置上執行。之後會優先使用快取。</dd>
+                  <dt>模型下載</dt>
+                  <dd>
+                    登入後會在背景準備模型，首次下載約 94
+                    MB，之後優先使用快取。舊世代的結果可在日記列表一次選取並重新分析。
+                  </dd>
                 </div>
                 <div>
                   <dt>統計方式</dt>
