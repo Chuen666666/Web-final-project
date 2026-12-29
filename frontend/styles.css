@@ -512,6 +512,13 @@ button {
 .entries li {
   border-top: 1px solid var(--line);
 }
+.history-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
 .entry-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

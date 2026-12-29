@@ -1,9 +1,14 @@
 import { firebaseConfig } from "../frontend/firebase-config.js";
+import { readFilters, statuses, summarizeGroups } from "../frontend/diary.js";
 import { modelAssets, modelResult } from "../frontend/model-metadata.js";
 
 const pageSize = 50;
+const historySize = 25;
 const idPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-const releaseAssets = "https://github.com/Chuen666666/Web-final-project/releases/download/vad-browser-q8-1/";
+const cursorPattern = /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|[a-f\d-]{36}$/i;
+const legacyModelAssets = "/models/vad-browser-q8-1/";
+const releaseAssets = "https://github.com/Chuen666666/Web-final-project/releases/download/";
+const gzipFiles = new Set(["vad-macbert-q8.onnx", "ort-wasm-simd-threaded.wasm"]);
 const modelFiles = new Map([
   ["vad-macbert-q8.onnx", "application/octet-stream"],
   ["ort.wasm.min.mjs", "text/javascript"],
@@ -16,6 +21,8 @@ const modelFiles = new Map([
 const noStore = { "Cache-Control": "no-store" };
 const json = (body, status = 200) => Response.json(body, { status, headers: noStore });
 const failure = (status, code) => json({ code }, status);
+const groupExpression =
+  "CASE WHEN analysis_status = 'succeeded' THEN COALESCE(json_extract(analysis_result, '$.emotion_id'), 'unclassified') ELSE analysis_status END";
 
 async function firebaseOwner(request) {
   const token = /^Bearer (\S+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
@@ -97,24 +104,70 @@ function diaryJson(row) {
   return { id, title, body, entry_date, created_at, version, analysis: { diary_version: version, status, ...result } };
 }
 
+async function diarySummary(db, owner, { from = "", to = "9999-12-31" } = {}) {
+  const { results } = await db
+    .prepare(
+      `SELECT ${groupExpression} AS id, COUNT(*) AS count
+              FROM diaries WHERE owner_id = ? AND entry_date BETWEEN ? AND ? GROUP BY 1`,
+    )
+    .bind(owner, from, to || "9999-12-31")
+    .all();
+  return summarizeGroups(
+    results.map(({ id, count }) => ({ id, name: modelResult(id)?.emotion_name ?? statuses[id], count })),
+  );
+}
+
+async function diaryHistory(db, owner, filters, cursor) {
+  const { from, to, emotion } = filters;
+  const before = cursor ? cursor.split("|") : ["9999-12-31", "~", "~"];
+  const { results } = await db
+    .prepare(
+      `SELECT id, title, substr(body, 1, 110) AS body, entry_date, created_at, version, analysis_status, analysis_result
+       FROM diaries WHERE owner_id = ? AND entry_date BETWEEN ? AND ?
+       AND (? = '' OR ${groupExpression} = ?)
+       AND (entry_date, created_at, id) < (?, ?, ?)
+       ORDER BY entry_date DESC, created_at DESC, id DESC LIMIT ?`,
+    )
+    .bind(owner, from, to || "9999-12-31", emotion, emotion, ...before, historySize + 1)
+    .all();
+  const entries = results.slice(0, historySize).map(diaryJson);
+  const last = entries.at(-1);
+  const after = results.length > historySize ? [last.entry_date, last.created_at, last.id].join("|") : null;
+  return { entries, after };
+}
+
+async function fetchReleaseAsset(name, method, ttl) {
+  const response = await fetch(releaseAssets + name, { method, redirect: "manual", cache: "no-store" });
+  const destination = response.headers.get("Location");
+  if (response.status < 300 || response.status >= 400 || !destination) return response;
+  return fetch(destination, {
+    method,
+    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": 0 } },
+  });
+}
+
 export function diaryWorker({ authorize = firebaseOwner } = {}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
       const path = url.pathname;
-      const asset = path.startsWith(modelAssets) ? path.slice(modelAssets.length) : "";
+      const modelPrefix = [modelAssets, legacyModelAssets].find((prefix) => path.startsWith(prefix));
+      const asset = modelPrefix ? path.slice(modelPrefix.length) : "";
       if (modelFiles.has(asset) && (request.method === "GET" || request.method === "HEAD")) {
         try {
-          const upstream = await fetch(releaseAssets + asset, {
-            method: request.method,
-            cf: { cacheEverything: true, cacheTtl: 86400 },
-          });
+          const compressed = modelPrefix === modelAssets && gzipFiles.has(asset);
+          const name = asset + (compressed ? ".gz" : "");
+          const ttl = modelPrefix === modelAssets ? 31536000 : 86400;
+          const release = modelPrefix.split("/")[2];
+          const upstream = await fetchReleaseAsset(release + "/" + name, request.method, ttl);
           if (!upstream.ok) return failure(503, "model_unavailable");
           return new Response(upstream.body, {
             headers: {
               "Content-Type": modelFiles.get(asset),
-              "Cache-Control": "public, max-age=86400",
+              "Cache-Control": `public, max-age=${ttl}, immutable${compressed ? ", no-transform" : ""}`,
+              ...(compressed ? { "Content-Encoding": "gzip" } : {}),
             },
+            ...(compressed ? { encodeBody: "manual" } : {}),
           });
         } catch {
           return failure(503, "model_unavailable");
@@ -132,7 +185,10 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
       }
       if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
       const match = /^\/api\/v1\/diaries(?:\/([^/]+)(\/analyses)?)?$/.exec(path);
-      if (!match || (match[1] && !idPattern.test(match[1]))) return failure(404, "not_found");
+      if (!match) return failure(404, "not_found");
+      const [, id, analysis] = match;
+      const dashboard = !analysis && (id === "history" || id === "summary");
+      if (id && !dashboard && !idPattern.test(id)) return failure(404, "not_found");
       let owner;
       try {
         owner = await authorize(request);
@@ -143,7 +199,25 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
       const db = env.DIARIES;
       if (!db) return failure(503, "storage_unavailable");
       try {
-        const [, id, analysis] = match;
+        if (dashboard) {
+          if (request.method !== "GET") return failure(405, "method_not_allowed");
+          let filters;
+          try {
+            filters = readFilters(url.searchParams);
+          } catch {
+            return failure(400, "invalid_diary");
+          }
+          if (id === "summary") return json(await diarySummary(db, owner, filters));
+          const cursor = url.searchParams.get("after") ?? "";
+          if (cursor && (!cursorPattern.test(cursor) || !idPattern.test(cursor.split("|").at(-1)))) {
+            return failure(400, "invalid_cursor");
+          }
+          const [history, summary] = await Promise.all([
+            diaryHistory(db, owner, filters, cursor),
+            diarySummary(db, owner),
+          ]);
+          return json({ ...history, summary });
+        }
         if (!id) {
           if (request.method === "GET") {
             const cursor = url.searchParams.get("after") ?? "";
