@@ -4,9 +4,36 @@
 
 瀏覽器正式模型的參考分數、挑戰案例及重跑步驟見[日記情緒模型評估](model-evaluation.md)。
 
+## 微調模型交接
+
+安裝 `requirements-ml.txt` 後，從專案根目錄執行 `uv run --no-project python -m examples.model_demo`。微調版推論無須登入 GitHub 或取得私有訓練資料庫的權限。
+
+1. 已有完整的 `data/v002-va-5e-6/` 時直接載入。若要離線安裝，將原始 ZIP 放到 `data/`，保留檔名後再執行。
+2. 本機沒有模型或 ZIP 時，下載器會從[主專案公開 Release](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-v002-5e-6-kw006-v1) 取得 `v002-va-5e-6-81fe4b579eee-kw006.zip`（約 381 MB）。安裝前會驗證檔案大小和 SHA-256，再解壓到 Git 忽略的 `data/v002-va-5e-6/`。首次安裝預留約 800 MB 空間。
+3. 設定 `HF_HUB_OFFLINE=1` 可禁止模型下載。明確指定 `VADModel.from_finetuned(directory)` 只讀該路徑。使用 `--model base` 會載入原始模型，略過微調版下載。
+
+遇到 404 時，請確認主專案的 Release 已公開發佈、標籤為 `vad-v002-5e-6-kw006-v1`，並且附件名稱完全相符。請使用原始 ZIP，重新壓縮會改變雜湊。若目錄已存在但檔案不齊，請先備份並移開該目錄再重試。下載器不會覆寫這些檔案或改用原始模型。更新版本時同步修改[下載器](../inference/model_release.py)的標籤、檔名、大小和 SHA-256，並為新版本使用獨立快取目錄。公開發佈前請確認權重的散布授權，請勿附加訓練資料。
+
+推論需要以下六個檔案。
+
+- MacBERT 微調權重與分詞器使用 `model.safetensors`、`config.json`、`tokenizer.json`、`tokenizer_config.json`。
+- 正負向及中性使用 `mood-thresholds-polarity-v2.json`。語意原型使用 `mood-semantic-b.npz`。載入時會檢查權重、分詞器與兩份設定的配對。
+- 訓練追溯資料見訓練端的 `training-report.json`，此檔不包含在推論 ZIP。本機使用 v002 單句與多句、學習率 5e-6、批次 8、種子 42 和第 1 輪最佳權重。該次資料快照以 SHA-256 識別。
+
+```python
+from inference.model import VADModel
+
+model = VADModel.from_finetuned()
+result = model.predict_emotion('今天收到好消息，我很開心。')
+```
+
+沿用 `VADModel`，載入一次後可重複呼叫。`predict()` 與 `predict_batch()` 提供三軸分數，`predict_emotion()` 提供 17 類情緒。每次呼叫傳入一篇非空文字，回傳 `emotion_id`、`emotion_name`、`model_version`、`taxonomy_version`。空白輸入會引發 `ValueError`。模型版本包含權重與語意檔雜湊前綴以及關鍵詞門檻。標籤沿用 `mood-meter-1` 的 16 格與中性。
+
+先用全文校準座標判斷中性（中心 0.14、−1.59，半徑 0.30）及正負向（愉悅度分界 −0.25）。其餘日記依 MacBERT 第 4、8、11 層的平均餘弦相似度，在同方向的八類中排序。前兩名差距至多 0.06，且只有第二名獲得未被否定的關鍵詞支持時，才採用第二名。驗證範圍為本機 PyTorch 推論。
+
 ## 本機推論現況
 
-[分析器](../inference/analyzer.py) 使用 [VADModel](../inference/model.py) 載入公開的 `Pectics/vad-macbert`。模型卡記錄以字幕語料擬合三個 VAD 分數，本 repo 未附以專案日記語料另行訓練的 checkpoint 或獨立標註的日記測試集結果。真實權重測試可驗證推論流程，日記分類的準確度仍需另行評估。[公開模型卡](https://huggingface.co/Pectics/vad-macbert)
+[分析器](../inference/analyzer.py) 接受 [VADModel](../inference/model.py) 實例。示範預設載入上方的本機微調模型（`finetuned`）。加上 `--model base` 可載入固定版本的公開模型 `Pectics/vad-macbert`。公開模型卡記錄以字幕語料擬合三個 VAD 分數，本 repo 未附以專案日記語料另行訓練的 checkpoint 或獨立標註的日記測試集結果。真實權重測試可驗證推論流程，日記分類的準確度仍需另行評估。[公開模型卡](https://huggingface.co/Pectics/vad-macbert)
 
 1. 整理換行後按標點切句。欄位 `paragraph_id` 和 `paragraph_count` 實際代表句序和句數，換行不構成獨立段落。
 2. 每個片段最多 256 個 token（含特殊符號）。[聚合器](../inference/aggregation.py) 依有效 token 數加權求出句子 VAD，再對各句等權平均。短句與長句在全文層各占一票。
@@ -15,26 +42,18 @@
 
 | 回傳欄位 | 解讀 |
 | --- | --- |
-| `aggregation.article` | 全文原始 VAD、校準座標和情緒，直接從全文平均分數分類 |
-| `aggregation.paragraphs` | 各句分數、座標和情緒 |
+| `aggregation.article` | 全文原始 VAD、校準座標和情緒，公開版依座標分類，微調版使用上方的中性、正負向、語意與關鍵詞規則 |
+| `aggregation.paragraphs` | 各句分數、座標和情緒，兩版均使用原本的座標格線 |
 | `distribution` | 同一篇中各情緒的句數與占比，分母是句數 |
 | `trajectory` | 依句序排列的座標、情緒與格位，中性格位為空 |
 
-分析器還會回傳原文、正規化文字及片段。私人日記的完整回傳值不可寫入公開紀錄。繪圖由 [visualization/mood_meter.py](../visualization/mood_meter.py) 負責，沿用分類器的門檻。
+分析器還會回傳原文、正規化文字及片段。私人日記的完整回傳值不可寫入公開紀錄。繪圖由 [visualization/mood_meter.py](../visualization/mood_meter.py) 負責。星號顯示全文座標，微調版的語意標籤可能與星號所在格不同。
 
 ## 批次實驗
 
-下表列出程式入口。執行前先確認私有資料庫的 `processed/<版本>/diaries.jsonl`、授權、版本與筆數。輸出位置相對於私有資料庫的 `scratch/`，每個實驗寫入 `predictions.jsonl`。
+批次實驗 A、B、D 與 CUDA 效能測試已移至私有庫 WebFinalProject_TrainingData，執行方式見該庫 README。以下統計指令仍在主專案執行。
 
-| 實驗 | 執行指令 | 方法 | 輸出目錄 |
-| --- | --- | --- | --- |
-| A | `python -m inference.batch_analyzer` | v001 原文整則批次推論 | `vad_v001/experiment_a/` |
-| B | `python -m inference.batch_hierarchical` | v001 逐篇呼叫分析器，在篇內分批後聚合 | `vad_v001/experiment_b/` |
-| D | `python -m inference.experiment_d` | v002 沿用 A 的整則推論函式 | `vad_v002/experiment_d/` |
-
-- A、D 遇到任一超長輸入會中止整批。B 可切割長句，輸出保留句數、片段數和全文 VAD。比較 A 與 B 時須按 `source_id` 和 `source_item_id` 配對，並考量換行正規化差異。分數差異只能說明策略敏感度。
-- 三個入口都拒絕覆寫既有預測。B 在完成推論後才開檔，請先確認輸出不存在。載入器會跳過空行，尚未自動核對 manifest、唯一鍵及完整欄位。請另記資料 commit、模型 revision、執行參數與成功筆數。
-- `python -m evaluation.statistics` 讀取 A 的預測，匯出整體摘要、各標籤平均值、標準差、中位數與相關矩陣。`python -m evaluation.visualization` 同樣只讀取 A，在 `figures/` 產生直方圖、散點圖與群中心圖。重跑可能覆寫同名 CSV 和 PNG。現有腳本尚未產生 A/B 配對報告。
+- `python -m evaluation.statistics` 讀取公開版 A 的預測，匯出整體摘要、各標籤平均值、標準差、中位數與相關矩陣。`python -m evaluation.visualization` 同樣只讀取公開版 A，在 `figures/` 產生直方圖、散點圖與群中心圖。重跑可能覆寫同名 CSV 和 PNG。現有腳本尚未產生 A/B 配對報告。
 
 ## 訓練計畫
 
@@ -56,19 +75,4 @@
 
 ## 自行微調與匯出
 
-[訓練入口](../training/finetune_vad.py)預設從正式站使用的公開 MacBERT checkpoint 開始微調。準備已取得訓練授權的 UTF-8 JSONL，先按已知作者或近重複群組切好訓練集和驗證集。每列需要 `text` 以及使用同一數值尺度標註的 `valence`、`arousal`、`dominance`。已知群組時請填 `group_key`。格式如下，分數為示意值。
-
-```json
-{"text":"回到家後，總算有時間休息。","valence":3.8,"arousal":2.4,"dominance":3.2,"group_key":"writer-01"}
-```
-
-私有資料庫的 v001 提供八類情緒標籤。要用這個 VAD 入口，需準備三軸標註；單一類別標籤無法直接作為三軸回歸目標。資料、checkpoint 和匯出模型請放在忽略的 `data/` 或私有語料庫的 `scratch/`。
-
-```sh
-python -m pip install -r requirements-ml.txt
-python -m training.finetune_vad --train data/train.jsonl --validation data/validation.jsonl --dataset-ref v003@COMMIT --output data/vad-finetuned
-python -m pip install onnx==1.24.0 onnxruntime==1.32.0
-python -m scripts.export_browser_model data/vad-finetuned-q8.onnx --checkpoint data/vad-finetuned --gzip
-```
-
-以實際資料版本與提交替換 `v003@COMMIT`。程式儲存驗證集平均絕對誤差最低的 checkpoint、分詞器和 `training-report.json`，其中記錄資料雜湊與訓練參數。要發布自己訓練的版本，先以獨立日記測試集檢查三軸分數、情緒校準與量化誤差，再依[部署說明](deployment.md#正式模型與資料庫)更新瀏覽器資產和版本。執行訓練或匯出指令時，正式站仍在使用已發布的模型。
+訓練指令與資料規格見私有庫 WebFinalProject_TrainingData 的 README。瀏覽器模型匯出工具仍在主專案的 [scripts/export_browser_model.py](../scripts/export_browser_model.py)。

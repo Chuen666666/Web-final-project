@@ -1,12 +1,12 @@
 import json
 
 from inference.analyzer import DiaryAnalyzer
-from inference.model import VADModel
-from visualization.mood_meter import plot_mood_meter
+from inference.checkpoint import load_model, parse_model
 
 
 def main():
-    model = VADModel()
+    model = load_model(parse_model())
+    print(f'Model: {model.model_version}')
     analyzer = DiaryAnalyzer(model)
 
     text = (
@@ -20,6 +20,8 @@ def main():
     result = analyzer.analyze(text, article_id='diary_001')
 
     print(json.dumps(result, ensure_ascii=False, indent=4))
+
+    from visualization.mood_meter import plot_mood_meter
 
     plot_mood_meter(result)
 
