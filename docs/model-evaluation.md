@@ -1,6 +1,6 @@
 # 日記情緒模型評估
 
-本機 Python 與正式站共用 17 類標籤，但使用不同的推論流程與測試集。若要衡量模型升級幅度，需在相同的凍結案例、輸入欄位與評分規則下重跑兩版。
+本機 Python 和正式站共用 V2 權重與 17 類標籤。正式站的編碼器使用 INT8，兩組公開報告的評估資料各自獨立。若要衡量模型升級幅度，需在相同的凍結案例、輸入欄位與評分規則下重跑兩版。
 
 ## 本機 V2 評估
 
@@ -27,7 +27,7 @@
 
 ## 瀏覽器模型評估
 
-評估器透過 Chromium 執行網站的 Web Worker，使用同一份 ONNX INT8 權重、分詞器、分段方式和 Mood Meter 分類。它可測正式站或提供相同瀏覽器模型的預覽站。本機 Python 的 `/api/v1/analysis` 不在評估範圍內。評估直接呼叫分析模組，無須登入和儲存日記。[評估入口](../evaluation/evaluate-diary.mjs)
+評估器透過 Chromium 執行網站的 Web Worker，使用同一份 ONNX INT8 權重、分詞器、分段方式和 V2 分類層。它可測正式站或提供相同瀏覽器模型的預覽站。本機 Python 的 `/api/v1/analysis` 不在評估範圍內。評估直接呼叫分析模組，無須登入和儲存日記。[評估入口](../evaluation/evaluate-diary.mjs)
 
 ### 測試內容
 
@@ -45,6 +45,14 @@
 | 效能 | 第一次分析含模型載入。其後回報所有已嘗試案例的 p50、p95，並另外保留各長度案例的時間 |
 
 合成測試集適合檢查固定案例和比較版本。分數反映這批自編文本，正式的日記準確度需要獨立標註的真實日記測試集。
+
+### 第 3 代 MacBERT V2
+
+在 Chromium 158 以 `v002-va-5e-6:81fe4b579eee:context-v2:ea8a7c0eff0f:onnx-q8` 重跑同一套合成案例。59 則有效輸入全部完成，包含 5,000 字長文。參考集 34/34 命中，Macro-F1 為 1.000。挑戰組的三分類正負向指標中，否定命中 3/4、反諷 2/4、敘事者與他人情緒 2/3、中英混寫 3/3。
+
+將 59 則相同內文逐筆和 Python V2 比對，55 則的主要情緒相同，34 則參考案例全部一致。四則差異來自否定、反諷與敘事視角案例。這四則在 Python 最高與次高分的差距均小於 0.28 個百分點。所有類別中最大的跨執行環境分數差約為 1.08 個百分點。此測試檢查轉換差異，實際日記的判讀品質仍需獨立評估。
+
+這次首次載入加分析約 2.9 秒，後續的 p50 為 0.36 秒、p95 為 7.9 秒。5,000 字的合成案例約 78 秒，長文耗時會隨文字結構、裝置與當下的負載而變動。
 
 ### 首次基準
 
@@ -81,7 +89,7 @@ npm exec --prefix evaluation -- playwright install chromium
 node evaluation/evaluate-diary.mjs --output data/model-evaluation.json
 ```
 
-預設使用正式站和內建合成集。可以用 `--origin` 選擇已部署的預覽網址。評估器會核對該站的模型版本、SHA-256 及標籤版本與 checkout 一致。JSON 報告包含每類 precision、recall、F1、支持樣本數、逐案例結果和耗時。新報告請指定新檔名。
+預設使用正式站和內建合成集。可以用 `--origin` 選擇已部署的預覽網址。評估器會核對該站的模型版本、編碼器與分類層 SHA-256 及標籤版本與 checkout 一致。JSON 報告包含每類 precision、recall、F1、支持樣本數、逐案例結果和耗時。新報告請指定新檔名。
 
 ### 用團隊的標註資料
 
@@ -90,7 +98,7 @@ node evaluation/evaluate-diary.mjs --output data/model-evaluation.json
 評估檔案沿用內建套件的 JSON 結構。填寫資料集版本、去識別的 `id`、`group: "reference"`、`text` 和一個 `expected` Mood Meter ID。難以選出主情緒的日記可放在不同挑戰組並保留預測供檢視。可用的標籤見[模型標籤表](../frontend/model-metadata.js)。
 
 ```sh
-gh release download vad-browser-q8-2 --repo Chuen666666/Web-final-project --dir data/model-assets
+gh release download macbert-context-v2-browser-q8-1 --repo Chuen666666/Web-final-project --dir data/model-assets
 node evaluation/evaluate-diary.mjs --assets data/model-assets --cases data/team-holdout.json --output data/team-evaluation.json
 ```
 

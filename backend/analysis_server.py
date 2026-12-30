@@ -24,24 +24,25 @@ MAX_TITLE_LENGTH = 80
 
 def summarize_analysis(model, body, title=''):
     prediction = model.predict_emotion(body)
-    winner = prediction['emotion_name']
+    scores = prediction['emotion_scores']
     if title.strip():
         try:
             title_scores = model.predict_emotion(title)['emotion_scores']
         except ValueError:
             title_scores = None
         if title_scores:
-            body_scores = prediction['emotion_scores']
-            winner = max(
-                EMOTION_IDS, key=lambda name: (1 - TITLE_WEIGHT) * body_scores[name] + TITLE_WEIGHT * title_scores[name]
-            )
+            scores = {
+                name: (1 - TITLE_WEIGHT) * scores[name] + TITLE_WEIGHT * title_scores[name] for name in EMOTION_IDS
+            }
 
+    winner = max(EMOTION_IDS, key=scores.__getitem__)
     return {
         'emotion_id': EMOTION_IDS[winner],
         'emotion_name': winner,
         'model_version': prediction['model_version'],
         'model_generation': MODEL_GENERATION,
         'taxonomy_version': prediction['taxonomy_version'],
+        'emotion_scores': [scores[name] for name in EMOTION_IDS],
     }
 
 

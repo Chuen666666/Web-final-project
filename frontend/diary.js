@@ -1,6 +1,12 @@
 import { modelResult, olderAnalysis } from "./model-metadata.js";
 
-export const statuses = { not_requested: "待分析", pending: "分析中", failed: "分析失敗", unclassified: "未判定" };
+export const statuses = {
+  not_requested: "待分析",
+  pending: "分析中",
+  failed: "分析失敗",
+  unclassified: "未判定",
+};
+export const trendMonthLimit = 24;
 export const isModelEmotion = (id) => id === "neutral" || (typeof id === "string" && /^vad-[0-3]-[0-3]$/.test(id));
 
 const taipeiCalendar = new Intl.DateTimeFormat("en", {
@@ -59,13 +65,36 @@ export function filterDiaries(entries, { from = "", to = "", emotion = "" } = {}
     .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at));
 }
 
-export function summarizeDiaries(entries, range) {
+export function summarizeDiaries(entries, range, includeTrend = false) {
   const groups = new Map();
+  const months = new Map();
   for (const entry of filterDiaries(entries, range)) {
     const id = groupOf(entry);
-    groups.set(id, { id, name: emotionLabel(entry), count: (groups.get(id)?.count ?? 0) + 1 });
+    groups.set(id, {
+      id,
+      name: emotionLabel(entry),
+      count: (groups.get(id)?.count ?? 0) + 1,
+    });
+    if (includeTrend && isModelEmotion(id)) {
+      const month = entry.entry_date.slice(0, 7);
+      const key = `${month}:${id}`;
+      months.set(key, { month, id, count: (months.get(key)?.count ?? 0) + 1 });
+    }
   }
-  return summarizeGroups([...groups.values()]);
+  const summary = summarizeGroups([...groups.values()]);
+  return includeTrend ? { ...summary, trend: summarizeMonths(months.values()) } : summary;
+}
+
+export function summarizeMonths(rows) {
+  const months = new Map();
+  for (const { month, id, count } of rows) {
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push({ id, name: modelResult(id).emotion_name, count });
+  }
+  return [...months.keys()]
+    .sort()
+    .slice(-trendMonthLimit)
+    .map((month) => ({ month, ...summarizeGroups(months.get(month)) }));
 }
 
 export function summarizeGroups(groups) {
@@ -78,7 +107,10 @@ export function summarizeGroups(groups) {
   return {
     total_diaries,
     analyzed_count,
-    distribution: distribution.map((item) => ({ ...item, ratio: item.count / analyzed_count })),
+    distribution: distribution.map((item) => ({
+      ...item,
+      ratio: item.count / analyzed_count,
+    })),
     statuses: Object.fromEntries(Object.keys(statuses).map((id) => [id, counts[id] ?? 0])),
   };
 }
@@ -120,11 +152,15 @@ export function createDiaryApi({ now = () => new Date(), makeId = () => crypto.r
       return structuredClone(projected(entries.get(id)));
     },
     async summary(range) {
-      return summarizeDiaries(allEntries(), range);
+      return summarizeDiaries(allEntries(), range, true);
     },
     async history(filters) {
       const all = allEntries();
-      return { entries: structuredClone(filterDiaries(all, filters)), summary: summarizeDiaries(all), after: null };
+      return {
+        entries: structuredClone(filterDiaries(all, filters)),
+        summary: summarizeDiaries(all),
+        after: null,
+      };
     },
     async olderAnalyses() {
       return [...entries.values()]

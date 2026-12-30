@@ -675,6 +675,39 @@ button {
 .stats-body .bars {
   max-width: 40rem;
 }
+.trend,
+.model-scores {
+  margin-top: 1.25rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.trend h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.trend-month + .trend-month {
+  border-top: 1px solid var(--line);
+}
+.trend-month summary,
+.model-scores summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.trend-month summary {
+  padding: 0.55rem 0;
+}
+.trend-label {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  margin-left: 0.25rem;
+  font-size: 0.875rem;
+}
+.trend-label .bar-number,
+.model-scores .bar-number {
+  min-width: 0;
+}
 .status-counts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));

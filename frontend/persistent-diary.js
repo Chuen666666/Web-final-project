@@ -17,7 +17,12 @@ export function createPersistentDiaryApi(getToken, infer) {
   async function request(path = "", { method = "GET", payload } = {}) {
     const headers = { Authorization: `Bearer ${await getToken()}` };
     if (payload) headers["Content-Type"] = "application/json";
-    const response = await fetch(base + path, { method, headers, body: JSON.stringify(payload), cache: "no-store" });
+    const response = await fetch(base + path, {
+      method,
+      headers,
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    });
     if (response.ok) return response.json();
     const details = await response.json().catch(() => ({}));
     const error = new Error(errors[details.code] ?? "暫時無法處理日記，請稍後再試。");
@@ -59,7 +64,10 @@ export function createPersistentDiaryApi(getToken, infer) {
       return request("", { method: "POST", payload });
     },
     update(id, version, payload) {
-      return request(pathFor(id), { method: "PATCH", payload: { ...payload, version } });
+      return request(pathFor(id), {
+        method: "PATCH",
+        payload: { ...payload, version },
+      });
     },
     remove(id, version) {
       return request(pathFor(id), { method: "DELETE", payload: { version } });
@@ -77,7 +85,10 @@ export function createPersistentDiaryApi(getToken, infer) {
           result = await infer(entry.body, entry.title);
         } catch (error) {
           if (!alreadyAnalyzed) {
-            await request(pathFor(id) + "/analyses", { method: "POST", payload: { version, failed: true } });
+            await request(pathFor(id) + "/analyses", {
+              method: "POST",
+              payload: { version, failed: true },
+            });
           }
           throw error;
         }
@@ -89,6 +100,7 @@ export function createPersistentDiaryApi(getToken, infer) {
             model_version: result.model_version,
             taxonomy_version: result.taxonomy_version,
             model_generation: result.model_generation,
+            emotion_scores: result.emotion_scores,
             ...(alreadyAnalyzed ? { previous_analysis_id: entry.analysis.analysis_id ?? null } : {}),
           },
         });

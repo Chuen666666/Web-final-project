@@ -22,7 +22,7 @@ def prediction(happy, annoyed):
     }
 
 
-def test_analysis_endpoint_requires_authentication_and_returns_only_summary():
+def test_analysis_endpoint_requires_authentication_and_returns_summary_scores():
     model = Mock()
     model.predict_emotion.return_value = prediction(0, 0)
     handler = partial(AnalysisHandler, model=model, analysis_lock=Lock())
@@ -60,7 +60,10 @@ def test_analysis_endpoint_requires_authentication_and_returns_only_summary():
                     'model_version',
                     'taxonomy_version',
                     'model_generation',
+                    'emotion_scores',
                 }
+                assert len(payload['emotion_scores']) == 17
+                assert sum(payload['emotion_scores']) == 1
                 assert payload['model_generation'] == 3
                 assert payload['model_version'] == 'synthetic:context-v2'
                 model.predict_emotion.assert_called_once_with('synthetic test text')

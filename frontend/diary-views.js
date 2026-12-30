@@ -1,8 +1,11 @@
-import { emotionLabel, groupOf, statuses, today } from "./diary.js";
-import { modelGeneration, olderAnalysis } from "./model-metadata.js";
+import { emotionLabel, groupOf, statuses, today, trendMonthLimit } from "./diary.js";
+import { emotionIds, modelGeneration, modelResult, olderAnalysis, scoreWinner } from "./model-metadata.js";
 import { escapeHtml as e, historyFragment, selectOptions, timeTag } from "./view-utils.js";
 
-const percent = new Intl.NumberFormat("zh-TW", { style: "percent", maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("zh-TW", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
 
 function badge(entry) {
   const id = groupOf(entry);
@@ -45,6 +48,39 @@ function bars(summary, limit = summary.distribution.length) {
       <span class="bar-number">${count} 篇 · ${percent.format(ratio)}</span></li>`,
     )
     .join("")}</ul>`;
+}
+
+function modelScores(analysis) {
+  const scores = analysis.emotion_scores;
+  if (analysis.status !== "succeeded" || !scoreWinner(scores)) return "";
+  const ranked = emotionIds.map((id, index) => ({ id, score: scores[index] })).sort((a, b) => b.score - a.score);
+  return `<details class="model-scores"><summary>各情緒的模型分數</summary>
+    <p class="caption">分數反映模型對文字的相對判斷，合計 100%。</p>
+    <ul class="bars" role="list">${ranked
+      .map(
+        ({ id, score }) => `
+      <li data-emotion="${id}"><span>${modelResult(id).emotion_name}</span>
+        <div class="track" aria-hidden="true"><span style="width:${score * 100}%"></span></div>
+        <span class="bar-number">${percent.format(score)}</span></li>`,
+      )
+      .join("")}</ul></details>`;
+}
+
+function moodTrend(trend = []) {
+  if (!trend.length) return "";
+  return `<section class="trend" aria-labelledby="trend-title"><h3 id="trend-title">每月情緒趨勢</h3>
+    <p class="caption">先顯示每月篇數最多的情緒。展開月份可查看完整分布。${trend.length === trendMonthLimit ? "顯示期間內最近 24 個有結果的月份。" : ""}</p>
+    ${trend
+      .map((period) => {
+        const first = period.distribution[0];
+        const leading = period.distribution.filter(({ count }) => count === first.count);
+        return `<details class="trend-month"><summary><span class="trend-label">
+        <time datetime="${e(period.month)}">${e(period.month)}</time>
+        <span>${leading.length > 1 ? `${leading.length} 類並列` : e(first.name)} · ${percent.format(first.ratio)}</span>
+        <span class="bar-number">${period.analyzed_count} 篇</span></span></summary>
+        ${bars(period)}</details>`;
+      })
+      .join("")}</section>`;
 }
 
 function hasFilters(values) {
@@ -142,6 +178,7 @@ export function renderStats(summary, values, error, link) {
         <dl class="status-counts">${Object.entries(statuses)
           .map(([id, label]) => `<div><dt>${label}</dt><dd>${summary.statuses[id]} 篇</dd></div>`)
           .join("")}</dl>
+        ${moodTrend(summary.trend)}
       </div>
     </section>`;
 }
@@ -184,6 +221,7 @@ export function renderEntry(entry, edit, link, useModel, persistent, browserMode
           <p role="status">${message}</p>
           ${caption ? `<p class="caption">${caption}</p>` : ""}
           ${canAnalyze ? `<button class="primary" data-action="analyze" data-version="${entry.version}">${analyzeLabel}</button>` : ""}
+          ${modelScores(entry.analysis)}
           <p class="form-error" role="alert" hidden></p>
         </section>
         <article class="panel detail"><div class="panel-heading"><h2>日記內容</h2><a data-nav href="${link({ view: "edit", id: entry.id })}">編輯</a></div>

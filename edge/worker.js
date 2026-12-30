@@ -1,11 +1,16 @@
 import { firebaseConfig } from "../frontend/firebase-config.js";
-import { readFilters, statuses, summarizeGroups } from "../frontend/diary.js";
+import { readFilters, statuses, summarizeGroups, summarizeMonths, trendMonthLimit } from "../frontend/diary.js";
 import {
+  emotionIds,
   modelAssets,
   modelGeneration,
+  modelHeadFile,
+  modelHeadSha256,
   modelResult,
   modelSha256,
   modelVersion,
+  modelWeightFile,
+  scoreWinner,
   taxonomyVersion,
 } from "../frontend/model-metadata.js";
 
@@ -13,10 +18,12 @@ const pageSize = 50;
 const historySize = 25;
 const idPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const cursorPattern = /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|[a-f\d-]{36}$/i;
-const legacyModelAssets = "/models/vad-browser-q8-1/";
+const legacyModelAssets = ["/models/vad-browser-q8-2/", "/models/vad-browser-q8-1/"];
 const releaseAssets = "https://github.com/Chuen666666/Web-final-project/releases/download/";
-const gzipFiles = new Set(["vad-macbert-q8.onnx", "ort-wasm-simd-threaded.wasm"]);
+const gzipFiles = new Set([modelWeightFile, "vad-macbert-q8.onnx", "ort-wasm-simd-threaded.wasm"]);
 const modelFiles = new Map([
+  [modelWeightFile, "application/octet-stream"],
+  [modelHeadFile, "application/json"],
   ["vad-macbert-q8.onnx", "application/octet-stream"],
   ["ort.wasm.min.mjs", "text/javascript"],
   ["ort-wasm-simd-threaded.mjs", "text/javascript"],
@@ -108,7 +115,15 @@ function diaryJson(row) {
   const { id, title, body, entry_date, created_at, version } = row;
   const status = row.analysis_status;
   const result = status === "succeeded" ? JSON.parse(row.analysis_result) : {};
-  return { id, title, body, entry_date, created_at, version, analysis: { diary_version: version, status, ...result } };
+  return {
+    id,
+    title,
+    body,
+    entry_date,
+    created_at,
+    version,
+    analysis: { diary_version: version, status, ...result },
+  };
 }
 
 async function diarySummary(db, owner, { from = "", to = "9999-12-31" } = {}) {
@@ -120,8 +135,27 @@ async function diarySummary(db, owner, { from = "", to = "9999-12-31" } = {}) {
     .bind(owner, from, to || "9999-12-31")
     .all();
   return summarizeGroups(
-    results.map(({ id, count }) => ({ id, name: modelResult(id)?.emotion_name ?? statuses[id], count })),
+    results.map(({ id, count }) => ({
+      id,
+      name: modelResult(id)?.emotion_name ?? statuses[id],
+      count,
+    })),
   );
+}
+
+async function diaryTrend(db, owner, { from, to }) {
+  const ids = emotionIds.map(() => "?").join(",");
+  const { results } = await db
+    .prepare(
+      `WITH groups AS (
+      SELECT substr(entry_date, 1, 7) AS month, json_extract(analysis_result, '$.emotion_id') AS id, COUNT(*) AS count
+      FROM diaries WHERE owner_id = ? AND entry_date BETWEEN ? AND ? AND analysis_status = 'succeeded'
+      AND json_extract(analysis_result, '$.emotion_id') IN (${ids}) GROUP BY 1, 2
+    ) SELECT month, id, count FROM groups WHERE month IN (SELECT DISTINCT month FROM groups ORDER BY month DESC LIMIT ?)`,
+    )
+    .bind(owner, from, to || "9999-12-31", ...emotionIds, trendMonthLimit)
+    .all();
+  return summarizeMonths(results);
 }
 
 async function diaryHistory(db, owner, filters, cursor) {
@@ -129,7 +163,8 @@ async function diaryHistory(db, owner, filters, cursor) {
   const before = cursor ? cursor.split("|") : ["9999-12-31", "~", "~"];
   const { results } = await db
     .prepare(
-      `SELECT id, title, substr(body, 1, 110) AS body, entry_date, created_at, version, analysis_status, analysis_result
+      `SELECT id, title, substr(body, 1, 110) AS body, entry_date, created_at, version, analysis_status,
+       json_remove(analysis_result, '$.emotion_scores') AS analysis_result
        FROM diaries WHERE owner_id = ? AND entry_date BETWEEN ? AND ?
        AND (? = '' OR ${groupExpression} = ?)
        AND (entry_date, created_at, id) < (?, ?, ?)
@@ -144,12 +179,19 @@ async function diaryHistory(db, owner, filters, cursor) {
 }
 
 async function fetchReleaseAsset(name, method, ttl) {
-  const response = await fetch(releaseAssets + name, { method, redirect: "manual", cache: "no-store" });
+  const response = await fetch(releaseAssets + name, {
+    method,
+    redirect: "manual",
+    cache: "no-store",
+  });
   const destination = response.headers.get("Location");
   if (response.status < 300 || response.status >= 400 || !destination) return response;
   return fetch(destination, {
     method,
-    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": 0 } },
+    cf: {
+      cacheEverything: true,
+      cacheTtlByStatus: { "200-299": ttl, "300-599": 0 },
+    },
   });
 }
 
@@ -157,15 +199,13 @@ async function saveAnalysis(db, owner, row, payload) {
   const result = modelResult(payload.emotion_id);
   if (!result && payload.failed !== true) return failure(400, "invalid_analysis");
   const replacing = Object.hasOwn(payload, "previous_analysis_id");
-  const legacy = [payload.model_version, payload.model_generation, payload.taxonomy_version].every(
-    (value) => value === undefined,
-  );
   const currentModel =
     payload.model_version === modelVersion &&
     payload.model_generation === modelGeneration &&
     payload.taxonomy_version === taxonomyVersion;
-  if (result && !currentModel && !(legacy && !replacing && modelGeneration === 2)) {
-    return failure(409, "model_outdated");
+  if (result) {
+    if (!currentModel) return failure(409, "model_outdated");
+    if (scoreWinner(payload.emotion_scores) !== result.emotion_id) return failure(400, "invalid_analysis");
   }
   if (replacing) {
     const previous = row.analysis_status === "succeeded" ? JSON.parse(row.analysis_result) : null;
@@ -177,7 +217,8 @@ async function saveAnalysis(db, owner, row, payload) {
   }
   const analysis = result && {
     ...result,
-    model_generation: legacy ? 1 : modelGeneration,
+    model_generation: modelGeneration,
+    emotion_scores: payload.emotion_scores,
     analysis_id: crypto.randomUUID(),
   };
   const condition = replacing
@@ -213,13 +254,22 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
       const url = new URL(request.url);
       const path = url.pathname;
       if (path === "/models/manifest.json" && request.method === "GET") {
-        return json({ assets: modelAssets, sha256: modelSha256, generation: modelGeneration });
+        return json({
+          assets: modelAssets,
+          sha256: modelSha256,
+          head_sha256: modelHeadSha256,
+          generation: modelGeneration,
+        });
       }
-      const modelPrefix = [modelAssets, legacyModelAssets].find((prefix) => path.startsWith(prefix));
+      const modelPrefix = [modelAssets, ...legacyModelAssets].find((prefix) => path.startsWith(prefix));
       const asset = modelPrefix ? path.slice(modelPrefix.length) : "";
-      if (modelFiles.has(asset) && (request.method === "GET" || request.method === "HEAD")) {
+      const availableAsset =
+        modelPrefix === modelAssets
+          ? asset !== "vad-macbert-q8.onnx"
+          : asset !== modelWeightFile && asset !== modelHeadFile;
+      if (availableAsset && modelFiles.has(asset) && (request.method === "GET" || request.method === "HEAD")) {
         try {
-          const compressed = modelPrefix === modelAssets && gzipFiles.has(asset);
+          const compressed = modelPrefix !== legacyModelAssets[1] && gzipFiles.has(asset);
           const name = asset + (compressed ? ".gz" : "");
           const ttl = modelPrefix === modelAssets ? 31536000 : 86400;
           const release = modelPrefix.split("/")[2];
@@ -243,7 +293,10 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
           export const browserAnalysisEnabled = true;
           export const persistentDiaryEnabled = ${Boolean(env.DIARIES)};`,
           {
-            headers: { ...noStore, "Content-Type": "text/javascript; charset=utf-8" },
+            headers: {
+              ...noStore,
+              "Content-Type": "text/javascript; charset=utf-8",
+            },
           },
         );
       }
@@ -277,7 +330,10 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
               .bind(owner, cursor, modelGeneration, pageSize + 1)
               .all();
             const entries = results.slice(0, pageSize);
-            return json({ entries, after: results.length > pageSize ? entries.at(-1).id : null });
+            return json({
+              entries,
+              after: results.length > pageSize ? entries.at(-1).id : null,
+            });
           }
           let filters;
           try {
@@ -285,7 +341,13 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
           } catch {
             return failure(400, "invalid_diary");
           }
-          if (id === "summary") return json(await diarySummary(db, owner, filters));
+          if (id === "summary") {
+            const [summary, trend] = await Promise.all([
+              diarySummary(db, owner, filters),
+              diaryTrend(db, owner, filters),
+            ]);
+            return json({ ...summary, trend });
+          }
           if (cursor && (!cursorPattern.test(cursor) || !idPattern.test(cursor.split("|").at(-1)))) {
             return failure(400, "invalid_cursor");
           }
@@ -304,7 +366,10 @@ export function diaryWorker({ authorize = firebaseOwner } = {}) {
               .bind(owner, cursor, pageSize + 1)
               .all();
             const page = results.slice(0, pageSize);
-            return json({ entries: page.map(diaryJson), after: results.length > pageSize ? page.at(-1).id : null });
+            return json({
+              entries: page.map(diaryJson),
+              after: results.length > pageSize ? page.at(-1).id : null,
+            });
           }
           if (request.method !== "POST") return failure(405, "method_not_allowed");
           const draft = validDraft((await readBody(request)) ?? {});

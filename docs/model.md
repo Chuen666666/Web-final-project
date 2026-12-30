@@ -90,7 +90,7 @@ for day in analyzer.analyze_daily_emotions(entries):
 
 ## 本機推論現況
 
-本機預覽的 `POST /api/v1/analysis` 使用第 3 代分析流程。服務分別計算內文與標題的 17 類分數，每類取內文 85% 加標題 15%，選出分數最高者。標題空白或無有效 token 時採用內文結果。回應只含主要情緒與版本，見 [API 文件](api.md)。
+本機預覽的 `POST /api/v1/analysis` 使用第 3 代分析流程。服務分別計算內文與標題的 17 類分數，每類取內文 85% 加標題 15%，選出分數最高者。標題空白或無有效 token 時採用內文結果。回應包含主要情緒、分數與版本，見 [API 文件](api.md)。
 
 ## 批次實驗
 
@@ -100,14 +100,20 @@ for day in analyzer.analyze_daily_emotions(entries):
 
 後續取得授權日記後，先制定混合情緒、反諷與中性的標註指南，再檢查不同標註者的一致性。依作者與近重複內容分組切分資料，保留獨立盲測集。用相同測試集比較基線和候選模型，報告 Macro-F1、各類精確率與召回率、混淆矩陣及推論時間。
 
-## 訓練與推論的交接
+## 瀏覽器模型
 
-正式站使用公開 checkpoint 的 ONNX INT8 版本。[瀏覽器推論程式](../frontend/model-worker.js)以 WASM 計算愉悅度與喚醒度，先彙整句子，再將內文和有效標題依 85% 和 15% 合併。校準座標後，依中性範圍和格線選出主要情緒。在 5 則合成測試輸入上，量化模型與 PyTorch 原版的 VAD 分數最大差約 0.05。這是轉換檢查，日記分類品質仍需獨立標註資料驗證。匯出程式位於私有庫的 `scripts/export_browser_model.py`。
+正式站的第 3 代在 WASM 執行 MacBERT V2 的 ONNX INT8 編碼器。編碼器輸出指定層的有效 token 向量加總。瀏覽器彙整分塊後，套用同一份中心、L2 正規化與分類層，再將內文和標題的 Softmax 分數按 85% 和 15% 合併。超長單句在瀏覽器按 token 切塊。Python 使用文字邊界切割後重新分詞。量化和分塊都可能造成輸出差異，驗證方式見[模型評估](model-evaluation.md)。
 
-- Python 交付五檔 ZIP，下載器核對檔案，`model_version` 識別權重與分類層。更換分類層後需重新評估並更新版本。
-- [本機登入試閱](../README.md#在本機從前端跑模型)使用 V2，`model_generation` 為 3。正式站的瀏覽器模型為第 2 代，使用[獨立的部署資產](deployment.md#正式模型與資料庫)。
-- 兩邊回傳的 `emotion_id` 均依 `taxonomy_version` 解讀。網站每篇只採用目前日記版本的一個有效主要情緒。
+重新匯出時，在模型環境安裝 `requirements-ml.txt`、`onnx` 和 `onnxruntime`，並執行：
+
+```sh
+python -m scripts.export_browser_model data/model-assets
+```
+
+匯出器使用已驗證的 V2 ZIP，產出 ONNX、可傳輸的 gzip 版、分類層 JSON 及分詞器檔案。補上發行版使用的 ONNX Runtime Web、JavaScript 分詞器與授權檔後，用同一組合成案例執行 [Chromium 評估器](../evaluation/evaluate-diary.mjs) 及 Python `predict_emotion()`，比較逐筆主要情緒和 17 類分數。在新[版本化資產路徑](deployment.md#正式模型與資料庫)部署時更新雜湊、版本與世代。
+
+本機和正式站的 `emotion_id` 都依 `taxonomy_version` 解讀。既有結果可以和新結果一起統計主要情緒。每篇分數依該次實際推論顯示。
 
 ## 自行微調與匯出
 
-訓練指令與資料規格見私有庫 WebFinalProject_TrainingData 的 README。在私有庫根目錄執行 `python -m scripts.export_browser_model --help` 查看匯出選項。
+訓練指令與資料規格見私有庫 WebFinalProject_TrainingData 的 README。用本庫的[匯出程式](../scripts/export_browser_model.py)為更新後的 V2 模型準備瀏覽器版本。
