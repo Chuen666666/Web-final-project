@@ -1,13 +1,13 @@
 # 系統架構與協作分工
 
-正式站和本機試閱共用[情緒標籤](model.md#情緒標籤)，模型與儲存位置不同。研究端只用授權語料和合成案例。使用者日記留在各自的產品流程。
+正式站和本機試閱共用 MacBERT V2 和[情緒標籤](model.md#情緒標籤)。瀏覽器使用量化權重，本機用 Python 權重，日記儲存位置各自獨立。研究端只用授權語料和合成案例。使用者日記留在各自的產品流程。
 
 ```mermaid
 flowchart TB
     subgraph production [正式站]
         writer[登入後撰寫日記] --> api[Cloudflare Worker 驗證身分與儲存日記]
         api --> db[(D1)]
-        api -->|儲存成功| browser[瀏覽器執行 ONNX INT8 與格線分類]
+        api -->|儲存成功| browser[瀏覽器執行 ONNX INT8 和 V2 分類層]
         browser -->|主要情緒與版本| save[Worker 驗證分析結果]
         save --> db
         db --> summary[按日記篇數彙總期間分布]
