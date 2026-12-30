@@ -35,31 +35,56 @@ result = model.predict_emotion('今天收到好消息，我很開心。')
 
 沿用 `VADModel`，載入一次後可重複呼叫。`predict()` 與 `predict_batch()` 提供三軸分數，`predict_emotion()` 提供 17 類情緒。每次呼叫傳入一篇非空文字，回傳 `emotion_id`、`emotion_name`、`model_version`、`taxonomy_version`。空白輸入會引發 `ValueError`。標籤沿用 `mood-meter-1` 的 16 格與中性。
 
+## 每日平均情緒
+
+V2 的 `predict_emotion()`、`analyze_emotions()` 全文與段落預測都附帶 `emotion_scores`。這個字典用 17 個中文情緒名稱當鍵。分數由分類層輸出經 Softmax 正規化而得，每篇合計為 1。分數反映模型對各類的相對偏好，尚未做機率校準，無法據此推算各情緒持續的時間。
+
+```python
+from inference.analyzer import DiaryAnalyzer
+from inference.model import VADModel
+
+analyzer = DiaryAnalyzer(VADModel.from_finetuned())
+entries = [
+    {'entry_date': '2026-12-05', 'body': '上台報告前，我的手一直發抖。'},
+    {'entry_date': '2026-12-05', 'body': '報告結束了，終於鬆了一口氣。'},
+]
+for day in analyzer.analyze_daily_emotions(entries):
+    print(day['entry_date'], day['entry_count'], day['emotion_name'], day['emotion_scores'])
+```
+
+一次傳入同一人的日記，每篇包含 `YYYY-MM-DD` 格式的日記日期與非空白內文。每篇只做一次全文分類。程式對當天各篇的同一類分數取算術平均，各篇等權，保留完整精度到顯示時才四捨五入。最高平均分數決定 `emotion_id` 和 `emotion_name`，完全同分時依分類層的標籤順序取第一個。結果依日期升序排列，略過無日記的日期，空輸入回傳 `[]`。日期、內文無效或使用原始模型時會引發 `ValueError`。
+
 ## 本機推論現況
 
 [分析器](../inference/analyzer.py) 接受 [VADModel](../inference/model.py) 實例。示範預設載入上方的本機微調模型（`finetuned`）。加上 `--model base` 可載入固定版本的公開模型 `Pectics/vad-macbert`。公開模型卡記錄以字幕語料擬合三個 VAD 分數，本 repo 未附以專案日記語料另行訓練的 checkpoint 或獨立標註的日記測試集結果。真實權重測試可驗證推論流程，日記分類的準確度仍需另行評估。[公開模型卡](https://huggingface.co/Pectics/vad-macbert)
 
-1. 整理換行後按標點切句。欄位 `paragraph_id` 和 `paragraph_count` 實際代表句序和句數，換行不構成獨立段落。
+[文字切分](../preprocessing/chunker.py) 會合併換行，再按句號、問號、驚嘆號和分號切句。`paragraph_id` 表示句序。
+
+以下步驟描述需要座標時使用的 `analyze(text, article_id='local')` 介面。
+
+1. 正規化並切句，`paragraph_count` 記錄句數。
 2. 每個片段最多 256 個 token（含特殊符號）。[聚合器](../inference/aggregation.py) 依有效 token 數加權求出句子 VAD，再對各句等權平均。短句與長句在全文層各占一票。
 3. 對全文和每句分別套用[校準公式](../inference/calibration.py)。愉悅度為 `(V - 3.0911) × 1.5865`，喚醒度為 `(A - 3.2706) × 1.8126`，各限制在 ±2。支配度保留原始分數，不參與分類。
-4. [分類器](../inference/mood_meter.py) 將距原點不超過 0.25 的座標判為中性，其餘依兩軸門檻分到 16 格。校準常數與門檻的實驗依據仍待補記。分類測試可驗證邊界行為，模型準確度另需獨立標註資料。
+4. 載入 V2 後，預設使用語意分類層判斷全文與每句情緒。若要重現舊版逐句格線標籤，指定 `contextual_segments=False`。原始模型使用[格線分類器](../inference/mood_meter.py)，距原點不超過 0.25 時判為中性，其餘依兩軸門檻分到 16 格。
+
+[日記示範](../examples/diary_demo.py) 使用 `DiaryAnalyzer(model).analyze_emotions(text)`。微調版直接將正規化後的整篇文字與各句分別送入 V2。超長句按 256 tokens 的上限切塊，先按有效 token 數合併語意向量，每句仍只產生一個標籤。單句日記共用一次分類結果。讀取 `result['article']['emotion_name']` 和 `result['paragraphs'][i]['emotion_name']` 即可取得全文與段落情緒。此路徑略過 VAD 回歸、座標校準和格線判斷。
 
 第 2 代網站推論分別彙總內文與標題的原始分數，在校準前以內文 85%、標題 15% 合併愉悅度與喚醒度。沒有可用標題時，直接使用內文分數。這是產品的加權設定。既有合成評估使用內文樣本，標題帶來的效果仍可另用成對標註案例檢查。
 
 | 回傳欄位 | 解讀 |
 | --- | --- |
 | `aggregation.article` | 全文原始 VAD、校準座標和情緒，公開版依座標分類，微調版依實際載入的分類層判斷 |
-| `aggregation.paragraphs` | 各句分數、座標和情緒，兩版均使用原本的座標格線 |
+| `aggregation.paragraphs` | 各句分數、座標和情緒，V2 預設附上各句文字 |
 | `distribution` | 同一篇中各情緒的句數與占比，分母是句數 |
-| `trajectory` | 依句序排列的座標、情緒與格位，中性格位為空 |
+| `trajectory` | 依句序排列的座標、情緒與標籤對應格位，中性格位為空 |
 
-分析器還會回傳原文、正規化文字及片段。私人日記的完整回傳值不可寫入公開紀錄。繪圖由 [visualization/mood_meter.py](../visualization/mood_meter.py) 負責。星號顯示全文座標，微調版的語意標籤可能與星號所在格不同。
+分析器還會回傳原文、正規化文字及片段。私人日記的完整回傳值不可寫入公開紀錄。
 
 ## 批次實驗
 
 批次實驗 A、B、D 與 CUDA 效能測試已移至私有庫 WebFinalProject_TrainingData，執行方式見該庫 README。以下統計指令仍在主專案執行。
 
-- `python -m evaluation.statistics` 讀取公開版 A 的預測，匯出整體摘要、各標籤平均值、標準差、中位數與相關矩陣。`python -m evaluation.visualization` 同樣只讀取公開版 A，在 `figures/` 產生直方圖、散點圖與群中心圖。重跑可能覆寫同名 CSV 和 PNG。現有腳本尚未產生 A/B 配對報告。
+- `python -m evaluation.statistics` 讀取公開版 A 的預測，匯出整體摘要、各標籤平均值、標準差、中位數與相關矩陣。重跑可能覆寫同名 CSV。現有腳本尚未產生 A/B 配對報告。
 
 ## 訓練計畫
 

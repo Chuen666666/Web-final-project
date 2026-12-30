@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import date
 from typing import TYPE_CHECKING
 
 from inference.aggregation import hierarchical_pooling
 from inference.calibration import calibrate
-from inference.emotion_statistics import emotion_distribution, emotion_trajectory
+from inference.emotion_statistics import average_emotions, emotion_distribution, emotion_trajectory
 from inference.mood_meter import classify_mood
 from preprocessing.chunker import count_tokens, normalize_text, split_long_sentence, split_sentences
 
@@ -13,31 +16,60 @@ if TYPE_CHECKING:
     from inference.model import VADModel
 
 
+def _split_diary(text: str) -> tuple[str, list[str]]:
+    normalized = normalize_text(text)
+    if not normalized:
+        raise ValueError('Diary is empty')
+    return normalized, [sentence for sentence in split_sentences(normalized) if sentence.strip()]
+
+
 class DiaryAnalyzer:
     def __init__(self, model: VADModel):
         self.model = model
         self.tokenizer = model.tokenizer
         self.max_length = model.max_length
 
-    def _process_emotion(self, record: dict, *, article_text: str | None = None) -> None:
+    def _process_emotion(self, record: dict, *, context_text: str | None = None) -> None:
         calibrated = calibrate(record['valence'], record['arousal'])
 
-        if article_text is not None and getattr(self.model, 'is_finetuned', False):
-            mood = self.model.classify_finetuned_article(article_text, calibrated)
+        if context_text is not None and getattr(self.model, 'is_finetuned', False):
+            mood = self.model.classify_finetuned_article(context_text, calibrated)
         else:
             mood = classify_mood(calibrated['valence'], calibrated['arousal'])
 
         record['calibrated'] = calibrated
         record['mood'] = mood
 
-    def analyze(self, text: str, article_id: str, batch_size=16):
+    def analyze_emotions(self, text: str) -> dict:
+        """Classify the diary and each sentence independently."""
+        normalized, sentences = _split_diary(text)
+        article = self.model.predict_emotion(normalized)
+        paragraphs = []
+        for index, sentence in enumerate(sentences, start=1):
+            prediction = article if sentence == normalized else self.model.predict_emotion(sentence)
+            paragraphs.append({'paragraph_id': index, 'text': sentence, **prediction})
+        return {'article': article, 'paragraphs': paragraphs}
 
-        normalized_text = normalize_text(text)
+    def analyze_daily_emotions(self, entries: Iterable[dict]) -> list[dict]:
+        """Group one person's entries by diary date and average their full-text scores."""
+        if not getattr(self.model, 'is_finetuned', False):
+            raise ValueError('Daily emotion scores require the V2 model')
 
-        if not normalized_text:
-            raise ValueError('Diary is empty')
+        by_date = defaultdict(list)
+        for entry in entries:
+            day = entry.get('entry_date')
+            if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+                raise ValueError('Expected entry_date in YYYY-MM-DD format')
+            prediction = self.model.predict_emotion(entry.get('body'))
+            by_date[day].append(prediction)
 
-        sentences = [sentence for sentence in split_sentences(normalized_text) if sentence.strip()]
+        return [{'entry_date': day, **average_emotions(predictions)} for day, predictions in sorted(by_date.items())]
+
+    def analyze(self, text: str, article_id: str, batch_size=16, *, contextual_segments: bool | None = None):
+        """Return VAD measurements alongside labels, using the V2 head when loaded."""
+        normalized_text, sentences = _split_diary(text)
+        if contextual_segments is None:
+            contextual_segments = getattr(self.model, 'context_weights', None) is not None
 
         records = []
 
@@ -72,12 +104,18 @@ class DiaryAnalyzer:
 
         aggregation = hierarchical_pooling(records)
 
-        self._process_emotion(aggregation['article'], article_text=text)
-
-        for paragraph in aggregation['paragraphs']:
-            self._process_emotion(paragraph)
+        article = aggregation['article']
+        self._process_emotion(article, context_text=normalized_text)
 
         paragraphs = aggregation['paragraphs']
+        for paragraph, sentence in zip(paragraphs, sentences, strict=True):
+            if contextual_segments:
+                paragraph['text'] = sentence
+            if contextual_segments and len(paragraphs) == 1:
+                paragraph['calibrated'] = article['calibrated'].copy()
+                paragraph['mood'] = article['mood'].copy()
+            else:
+                self._process_emotion(paragraph, context_text=sentence if contextual_segments else None)
 
         distribution = emotion_distribution(paragraphs)
         trajectory = emotion_trajectory(paragraphs)

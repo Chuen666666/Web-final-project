@@ -7,13 +7,12 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from inference.analyzer import DiaryAnalyzer
 from inference.checkpoint import MODEL_DIR, MODEL_NAME
+from inference.emotion_classifier import EMOTION_IDS, TAXONOMY_VERSION, classify_context
 from inference.model_release import ensure_model
-from inference.mood_meter import classify_context
 from preprocessing.chunker import chunk_article
 
 
 LAYERS = (4, 8, 11)
-TAXONOMY_VERSION = 'mood-meter-1'
 
 
 def _digest(path):
@@ -78,12 +77,11 @@ class VADModel:
     @classmethod
     def _from_context(cls, directory, context):
         checkpoint = _digest(directory / 'model.safetensors')
-        labels = [f'vad-{i // 4}-{i % 4}' for i in range(16)] + ['neutral']
         with np.load(context, allow_pickle=False) as profile:
             if (
                 profile['checkpoint'].item() != checkpoint
                 or profile['tokenizer'].item() != _digest(directory / 'tokenizer.json')
-                or not np.array_equal(profile['labels'], labels)
+                or not np.array_equal(profile['labels'], tuple(EMOTION_IDS.values()))
             ):
                 raise ValueError('Context head and checkpoint do not match')
             layers = tuple(profile['layers'].tolist())
@@ -94,7 +92,7 @@ class VADModel:
             not layers
             or any(type(i) is not int or not 1 <= i <= config.num_hidden_layers for i in layers)
             or center.shape != (len(layers), config.hidden_size)
-            or weights.shape != (center.size, len(labels))
+            or weights.shape != (center.size, len(EMOTION_IDS))
             or not np.isfinite(center).all()
             or not np.isfinite(weights).all()
         ):
@@ -119,25 +117,32 @@ class VADModel:
             token_count += mask.sum()
             states = self.model.base_model(**encoded, output_hidden_states=True).hidden_states
             vectors.append(torch.stack([(states[i] * mask).sum(dim=1) for i in self.layers], dim=1))
-        pooled = torch.cat(vectors).sum(dim=0) / token_count.clamp_min(1)
+        if token_count == 0:
+            raise ValueError('Diary has no valid tokens')
+        pooled = torch.cat(vectors).sum(dim=0) / token_count
         return pooled.cpu().numpy()
 
-    def classify_finetuned_article(self, text: str, calibrated: dict) -> dict:  # noqa: ARG002
+    def classify_finetuned_article(self, text: str, calibrated: dict | None = None) -> dict:  # noqa: ARG002
         """Classify diary text with the V2 head. Keep calibrated for analyzer compatibility."""
         if not self.is_finetuned:
             raise ValueError('Load the emotion profiles with VADModel.from_finetuned()')
         return classify_context(self._semantic_vector(text), self.center, self.context_weights)
 
     def predict_emotion(self, text: str) -> dict:
-        """Classify one diary, returning only its label and versions."""
+        """Classify one diary, including all 17 normalized scores for V2."""
         if not isinstance(text, str) or not text.strip():
             raise ValueError('Expected non-empty diary text')
-        article = DiaryAnalyzer(self).analyze(text, article_id='local')['aggregation']['article']
-        mood = article['mood']
-        row, column = mood['row'], mood['column']
-        return {
-            'emotion_id': 'neutral' if row is None else f'vad-{row}-{column}',
+        if self.is_finetuned:
+            mood = self.classify_finetuned_article(text)
+        else:
+            article = DiaryAnalyzer(self).analyze(text, article_id='local')['aggregation']['article']
+            mood = article['mood']
+        result = {
+            'emotion_id': EMOTION_IDS[mood['emotion']],
             'emotion_name': mood['emotion'],
             'model_version': self.model_version,
             'taxonomy_version': TAXONOMY_VERSION,
         }
+        if self.is_finetuned:
+            result['emotion_scores'] = mood['emotion_scores']
+        return result

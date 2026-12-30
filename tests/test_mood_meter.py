@@ -1,7 +1,6 @@
-import numpy as np
 import pytest
 
-from inference.mood_meter import classify_context, classify_mood
+from inference.mood_meter import classify_mood
 
 
 @pytest.mark.parametrize(
@@ -66,18 +65,3 @@ def test_boundaries(valence, arousal, expected):
 def test_invalid_coordinates(valence, arousal):
     with pytest.raises(ValueError):
         classify_mood(valence, arousal)
-
-
-@pytest.mark.parametrize(('label', 'name'), [(0, '憤怒'), (12, '沮喪'), (15, '安心'), (16, '中性')])
-def test_context_head(label, name):
-    weights = np.zeros((4, 17))
-    weights[0, label] = 2
-    weights[2, 3] = 1
-    result = classify_context(np.array([[3.0, 1.0], [999.0, 1.0]]), np.ones((2, 2)), weights)
-    assert result['emotion'] == name
-    assert (result['row'], result['column']) == (divmod(label, 4) if label != 16 else (None, None))
-
-
-def test_context_head_rejects_invalid_scores():
-    with pytest.raises(ValueError, match='context scores'):
-        classify_context(np.ones((1, 2)), np.zeros((1, 2)), np.full((2, 17), np.nan))

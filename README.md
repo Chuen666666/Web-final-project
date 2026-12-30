@@ -125,7 +125,11 @@ uv run --no-project python -m examples.model_demo
 
 可重跑的[模型準確度與極限測試](docs/model-evaluation.md)使用網站實際的瀏覽器模型，報告精確標籤準確率、macro-F1、混淆矩陣、反諷與混合情緒等案例，以及長文的推論結果和時間。
 
-[DiaryAnalyzer](inference/analyzer.py) 已可在本機分析單篇日記。它會整理換行、按標點分句，將過長的句子切成每段最多 256 個 token（含特殊符號）。同一句內依有效 token 數加權，再將各句等權平均，輸出整篇與逐句的 VAD（愉悅度、喚醒度、支配度）。本機還會將愉悅度與喚醒度轉換為 4×4 Mood Meter 座標，提供中性判定、句子情緒分布及變化軌跡。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT，提供單篇日記的主要情緒標籤。
+執行 `uv run --no-project python -m examples.diary_demo` 可查看每段及全文的情緒。[DiaryAnalyzer](inference/analyzer.py) 的 `analyze_emotions(text)` 會用 `preprocessing/chunker.py` 正規化文字、依標點切句。微調版直接用 V2 對各句和整篇日記獨立分類。超過 256 tokens 的文字會分塊，合併各塊的語意向量後再分類。
+
+V2 的 `emotion_scores` 提供 17 類 Softmax 分數。用 `DiaryAnalyzer(model).analyze_daily_emotions(entries)` 可依 `entry_date` 彙整同一人的日記。每篇 `body` 的全文分數占相同權重，最高平均分數對應當日主要情緒。輸入格式與分數解讀見[每日平均情緒](docs/model.md#每日平均情緒)。
+
+研究分析可用 `analyze(text, article_id='local')` 取得額外的 VAD 分數、校準座標、情緒分布和軌跡。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT。
 
 在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、逐字分詞和模擬分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。
 
@@ -155,16 +159,19 @@ finally { Remove-Item Env:RUN_VAD_MODEL }
 
 ## 本機示範與批次實驗
 
-從專案根目錄執行。先安裝 `requirements-ml.txt`，其中已包含繪圖用的 Matplotlib 和 Seaborn。下列示範使用 [模型選項](inference/checkpoint.py)。預設使用微調模型（`finetuned`），首次使用會自動下載，失敗時會顯示錯誤。加上 `--model base` 可使用固定版本的公開模型，首次載入可能需要下載權重。
+從專案根目錄執行。先安裝 `requirements-ml.txt`。本機示範直接輸出文字與情緒標籤，無需安裝繪圖套件。下列示範使用 [模型選項](inference/checkpoint.py)。預設使用微調模型（`finetuned`），首次使用會自動下載，失敗時會顯示錯誤。加上 `--model base` 可使用固定版本的公開模型，首次載入可能需要下載權重。
 
 ```powershell
-# 用相同的合成短句比較原始 VAD 和全文情緒
+# 用相同的合成短句比較原始模型和 V2 的情緒標籤
 uv run --no-project python -m examples.model_demo --model base
 uv run --no-project python -m examples.model_demo
 
-# 驗證切割與換行，再查看合成日記的逐句軌跡
+# 驗證切割與換行，再查看合成日記的段落與全文情緒
 uv run --no-project python -m examples.chunker_demo
 uv run --no-project python -m examples.diary_demo
+
+# 查看兩天合成日記的主要情緒與 17 類平均分數
+uv run --no-project python -m examples.daily_demo
 ```
 
 | 目錄 | 用途 |
@@ -173,8 +180,7 @@ uv run --no-project python -m examples.diary_demo
 | `inference/` | 模型、聚合、座標校準、情緒分類 |
 | `examples/` | 單篇示範與資料探索。只有 `python -m examples.dataset_demo` 需要私有 v001 語料 |
 | `scripts/` | CUDA 環境檢查 |
-| `evaluation/` | 實驗 A 的分組統計與研究圖表 |
-| `visualization/` | 單篇日記的 Mood Meter 圖 |
+| `evaluation/` | 瀏覽器模型評估與實驗 A 的分組統計 |
 | `tests/` | Python 與前端自動化測試 |
 
 批次實驗入口與輸出規則見私有庫 README。單篇示範不需要私有語料。
