@@ -8,13 +8,23 @@
 
 安裝 `requirements-ml.txt` 後，從專案根目錄執行 `uv run --no-project python -m examples.model_demo`。微調版推論無須登入 GitHub 或取得私有訓練資料庫的權限。
 
-1. 已有完整的 `data/v002-va-5e-6/` 時直接載入。若要離線安裝，將原始 ZIP 放到 `data/`，保留檔名後再執行。
-2. 本機沒有模型或 ZIP 時，下載器會從[主專案公開 Release](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-v002-5e-6-kw006-v1) 取得 `v002-va-5e-6-81fe4b579eee-kw006.zip`（約 381 MB）。安裝前會驗證檔案大小和 SHA-256，再解壓到 Git 忽略的 `data/v002-va-5e-6/`。首次安裝預留約 800 MB 空間。
+1. 已有完整七檔的 `data/v002-va-5e-6/` 時直接載入。若要離線安裝，將原始 ZIP 放到 `data/`，保留檔名後再執行。
+2. 首次安裝或升級舊版六檔快取且沒有新版 ZIP 時，下載器會從[主專案公開 Release](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-v002-5e-6-context-v2) 取得 `v002-va-5e-6-context-v2-ea8a7c0eff0f.zip`（約 381 MB）。安裝前會驗證檔案大小和 SHA-256，再解壓到 Git 忽略的 `data/v002-va-5e-6/`。首次安裝預留約 800 MB 空間。
 3. 設定 `HF_HUB_OFFLINE=1` 可禁止模型下載。明確指定 `VADModel.from_finetuned(directory)` 只讀該路徑。使用 `--model base` 會載入原始模型，略過微調版下載。
 
-遇到 404 時，請確認主專案的 Release 已公開發佈、標籤為 `vad-v002-5e-6-kw006-v1`，並且附件名稱完全相符。請使用原始 ZIP，重新壓縮會改變雜湊。若目錄已存在但檔案不齊，請先備份並移開該目錄再重試。下載器不會覆寫這些檔案或改用原始模型。更新版本時同步修改[下載器](../inference/model_release.py)的標籤、檔名、大小和 SHA-256，並為新版本使用獨立快取目錄。公開發佈前請確認權重的散布授權，請勿附加訓練資料。
+遇到 404 時，請確認主專案的 Release 已公開發佈、標籤為 `vad-v002-5e-6-context-v2`，並且附件名稱完全相符。請使用原始 ZIP，重新壓縮會改變雜湊。若目錄已存在但檔案不齊，請先備份並移開該目錄再重試。下載器不會覆寫這些檔案或改用原始模型。更新版本時同步修改[下載器](../inference/model_release.py)的標籤、檔名、大小和 SHA-256，並為新版本使用獨立快取目錄。公開發佈前請確認權重的散布授權，請勿附加訓練資料。
 
-推論需要以下六個檔案。
+### 本機 MacBERT 17 類分類層
+
+新版 ZIP 包含原本六個檔案和 `mood-context-v2.npz`。啟動後確認版本包含 `context-v2:ea8a7c0eff0f`。已有舊版六檔時，下載器驗證新版 ZIP，逐一核對舊檔後僅補上分類層。若檔案不同，會停止並保留原檔。自訂模型或舊版可用 `VADModel.from_finetuned(directory)` 明確指定本機目錄，略過自動安裝。
+
+發佈用 ZIP 長度為 381366247 bytes，SHA-256 為 `b14e20f26efce7a88b084ac60db3b2d1ea75061cbfc1c3798501b5be2842293c`。請上傳原檔，勿重新壓縮。
+
+新版固定已微調的 MacBERT，分別取第 4、8、11 層的有效 token 平均向量，扣除訓練集各層中心後做 L2 正規化，串接後由線性分類層一次比較 17 類。全文分類不使用人工關鍵詞、正負向或中性硬門檻。逐句座標和三軸預測仍沿用原有流程。版本字串包含權重及分類層雜湊前綴。
+
+### 原始 Release
+
+原始版本需要以下六個檔案。
 
 - MacBERT 微調權重與分詞器使用 `model.safetensors`、`config.json`、`tokenizer.json`、`tokenizer_config.json`。
 - 正負向及中性使用 `mood-thresholds-polarity-v2.json`。語意原型使用 `mood-semantic-b.npz`。載入時會檢查權重、分詞器與兩份設定的配對。
@@ -27,9 +37,9 @@ model = VADModel.from_finetuned()
 result = model.predict_emotion('今天收到好消息，我很開心。')
 ```
 
-沿用 `VADModel`，載入一次後可重複呼叫。`predict()` 與 `predict_batch()` 提供三軸分數，`predict_emotion()` 提供 17 類情緒。每次呼叫傳入一篇非空文字，回傳 `emotion_id`、`emotion_name`、`model_version`、`taxonomy_version`。空白輸入會引發 `ValueError`。模型版本包含權重與語意檔雜湊前綴以及關鍵詞門檻。標籤沿用 `mood-meter-1` 的 16 格與中性。
+沿用 `VADModel`，載入一次後可重複呼叫。`predict()` 與 `predict_batch()` 提供三軸分數，`predict_emotion()` 提供 17 類情緒。每次呼叫傳入一篇非空文字，回傳 `emotion_id`、`emotion_name`、`model_version`、`taxonomy_version`。空白輸入會引發 `ValueError`。原始版本包含權重與語意檔雜湊前綴以及關鍵詞門檻。標籤沿用 `mood-meter-1` 的 16 格與中性。
 
-先用全文校準座標判斷中性（中心 0.14、−1.59，半徑 0.30）及正負向（愉悅度分界 −0.25）。其餘日記依 MacBERT 第 4、8、11 層的平均餘弦相似度，在同方向的八類中排序。前兩名差距至多 0.06，且只有第二名獲得未被否定的關鍵詞支持時，才採用第二名。驗證範圍為本機 PyTorch 推論。
+原始版本先用全文校準座標判斷中性（中心 0.14、−1.59，半徑 0.30）及正負向（愉悅度分界 −0.25）。其餘日記依 MacBERT 第 4、8、11 層的平均餘弦相似度，在同方向的八類中排序。前兩名差距至多 0.06，且只有第二名獲得未被否定的關鍵詞支持時，才採用第二名。驗證範圍為本機 PyTorch 推論。
 
 ## 本機推論現況
 
@@ -44,7 +54,7 @@ result = model.predict_emotion('今天收到好消息，我很開心。')
 
 | 回傳欄位 | 解讀 |
 | --- | --- |
-| `aggregation.article` | 全文原始 VAD、校準座標和情緒，公開版依座標分類，微調版使用上方的中性、正負向、語意與關鍵詞規則 |
+| `aggregation.article` | 全文原始 VAD、校準座標和情緒，公開版依座標分類，微調版依實際載入的分類層判斷 |
 | `aggregation.paragraphs` | 各句分數、座標和情緒，兩版均使用原本的座標格線 |
 | `distribution` | 同一篇中各情緒的句數與占比，分母是句數 |
 | `trajectory` | 依句序排列的座標、情緒與格位，中性格位為空 |

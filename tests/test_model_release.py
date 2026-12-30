@@ -35,7 +35,7 @@ def test_first_download_and_offline_reuse(tmp_path, monkeypatch, archive):
     calls = []
     expected = (
         'https://github.com/Chuen666666/Web-final-project/releases/download/'
-        'vad-v002-5e-6-kw006-v1/v002-va-5e-6-81fe4b579eee-kw006.zip'
+        'vad-v002-5e-6-context-v2/v002-va-5e-6-context-v2-ea8a7c0eff0f.zip'
     )
     redirect = 'https://release-assets.githubusercontent.com/mock-model.zip'
 
@@ -118,3 +118,52 @@ def test_interrupted_stream_is_removed(tmp_path, monkeypatch, archive):
     with pytest.raises(RuntimeError, match='Could not download'):
         release.ensure_model(tmp_path / 'model')
     assert not list(tmp_path.iterdir())
+
+
+def test_six_file_cache_gets_context_head(tmp_path, monkeypatch, archive):
+    directory = tmp_path / 'model'
+    directory.mkdir()
+    for name in release.LEGACY_FILES:
+        (directory / name).write_bytes(name.encode())
+    (directory / 'training-report.json').write_bytes(b'local')
+    previous = {p: p.stat().st_mtime_ns for p in directory.iterdir()}
+    calls = []
+
+    def get(_session, url, **_options):
+        calls.append(url)
+        return response(archive)
+
+    monkeypatch.setattr(requests.Session, 'get', get)
+    assert release.ensure_model(directory) == directory
+    assert (directory / 'mood-context-v2.npz').read_bytes() == b'mood-context-v2.npz'
+    assert {p: p.stat().st_mtime_ns for p in previous} == previous
+    assert release.ensure_model(directory) == directory
+    assert calls == [release.DOWNLOAD_URL]
+
+
+def test_upgrade_preserves_custom_weights(tmp_path, archive):
+    directory = tmp_path / 'model'
+    directory.mkdir()
+    for name in release.LEGACY_FILES:
+        (directory / name).write_bytes(name.encode())
+    (directory / 'model.safetensors').write_bytes(b'custom')
+    (tmp_path / release.ASSET).write_bytes(archive)
+    with pytest.raises(RuntimeError, match='Legacy files differ'):
+        release.ensure_model(directory)
+    assert (directory / 'model.safetensors').read_bytes() == b'custom'
+    assert not (directory / release.CONTEXT_HEAD).exists()
+
+
+def test_release_requires_context_head(tmp_path, monkeypatch, archive):
+    buffer = io.BytesIO()
+    with ZipFile(buffer, 'w') as bundle:
+        for name in release.LEGACY_FILES:
+            bundle.writestr(f'v002-va-5e-6/{name}', name)
+    data = buffer.getvalue()
+    assert len(data) < len(archive)
+    monkeypatch.setattr(release, 'SIZE', len(data))
+    monkeypatch.setattr(release, 'SHA256', hashlib.sha256(data).hexdigest())
+    (tmp_path / release.ASSET).write_bytes(data)
+    with pytest.raises(RuntimeError, match='Unexpected files'):
+        release.ensure_model(tmp_path / 'model')
+    assert not (tmp_path / 'model').exists()

@@ -51,3 +51,16 @@ def select_semantic_label(scores, positive, text):
     ):
         return int(runner_up)
     return int(winner)
+
+
+def classify_context(vector, center, weights):
+    features = vector - center
+    features /= np.maximum(np.linalg.norm(features, axis=-1, keepdims=True), 1e-8)
+    scores = features.ravel() @ weights
+    if scores.shape != (17,) or not np.isfinite(scores).all():
+        raise ValueError('Invalid context scores')
+    label = int(scores.argmax())
+    if label == 16:
+        return {'emotion': '中性', 'row': None, 'column': None}
+    row, column = divmod(label, 4)
+    return {'emotion': MOOD_MATRIX[row][column], 'row': row, 'column': column}

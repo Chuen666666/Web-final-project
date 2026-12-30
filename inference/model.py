@@ -11,7 +11,7 @@ from inference.analyzer import DiaryAnalyzer
 from inference.calibration import AROUSAL_CENTER, AROUSAL_SCALE, VALENCE_CENTER, VALENCE_SCALE
 from inference.checkpoint import MODEL_DIR, MODEL_NAME
 from inference.model_release import ensure_model
-from inference.mood_meter import KEYWORD_MARGIN, MOOD_MATRIX, select_semantic_label
+from inference.mood_meter import KEYWORD_MARGIN, MOOD_MATRIX, classify_context, select_semantic_label
 from preprocessing.chunker import chunk_article
 
 
@@ -42,6 +42,8 @@ class VADModel:
         self.model.eval()
         self.model_version = f'{model_name}@{revision}' if revision else str(model_name)
         self.is_finetuned = False
+        self.context_weights = None
+        self.layers = LAYERS
 
     def predict(self, text):
         return self.predict_batch([text])[0]
@@ -71,6 +73,9 @@ class VADModel:
     def from_finetuned(cls, directory=None):
         """Install the default team release on demand. Explicit directories stay local."""
         directory = ensure_model(MODEL_DIR) if directory is None else Path(directory).resolve()
+        context = directory / 'mood-context-v2.npz'
+        if context.is_file():
+            return cls._from_context(directory, context)
         gate_path = directory / 'mood-thresholds-polarity-v2.json'
         semantic_path = directory / 'mood-semantic-b.npz'
         gate = json.loads(gate_path.read_text(encoding='utf-8'))
@@ -105,6 +110,37 @@ class VADModel:
         )
         return instance
 
+    @classmethod
+    def _from_context(cls, directory, context):
+        checkpoint = _digest(directory / 'model.safetensors')
+        labels = [f'vad-{i // 4}-{i % 4}' for i in range(16)] + ['neutral']
+        with np.load(context, allow_pickle=False) as profile:
+            if (
+                profile['checkpoint'].item() != checkpoint
+                or profile['tokenizer'].item() != _digest(directory / 'tokenizer.json')
+                or not np.array_equal(profile['labels'], labels)
+            ):
+                raise ValueError('Context head and checkpoint do not match')
+            layers = tuple(profile['layers'].tolist())
+            center, weights = profile['center'], profile['weights']
+        instance = cls(str(directory))
+        config = instance.model.config
+        if (
+            not layers
+            or any(type(i) is not int or not 1 <= i <= config.num_hidden_layers for i in layers)
+            or center.shape != (len(layers), config.hidden_size)
+            or weights.shape != (center.size, len(labels))
+            or not np.isfinite(center).all()
+            or not np.isfinite(weights).all()
+        ):
+            raise ValueError('Invalid context head')
+        instance.layers = layers
+        instance.center = center
+        instance.context_weights = weights
+        instance.model_version = f'v002-va-5e-6:{checkpoint[:12]}:context-v2:{_digest(context)[:12]}'
+        instance.is_finetuned = True
+        return instance
+
     @torch.inference_mode()
     def _semantic_vector(self, text):
         parts = chunk_article(text, self.tokenizer, self.max_length)
@@ -117,7 +153,7 @@ class VADModel:
             mask = (encoded['attention_mask'] * (1 - encoded.pop('special_tokens_mask'))).unsqueeze(-1)
             token_count += mask.sum()
             states = self.model.base_model(**encoded, output_hidden_states=True).hidden_states
-            vectors.append(torch.stack([(states[i] * mask).sum(dim=1) for i in LAYERS], dim=1))
+            vectors.append(torch.stack([(states[i] * mask).sum(dim=1) for i in self.layers], dim=1))
         pooled = torch.cat(vectors).sum(dim=0) / token_count.clamp_min(1)
         return pooled.cpu().numpy()
 
@@ -125,6 +161,8 @@ class VADModel:
         """Apply the local semantic classifier to a diary and its pooled coordinates."""
         if not self.is_finetuned:
             raise ValueError('Load the emotion profiles with VADModel.from_finetuned()')
+        if self.context_weights is not None:
+            return classify_context(self._semantic_vector(text), self.center, self.context_weights)
         va = (calibrated['valence'], calibrated['arousal'])
         if math.dist(va, self.neutral_center) <= self.neutral_radius:
             return {'emotion': '中性', 'row': None, 'column': None}
