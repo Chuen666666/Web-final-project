@@ -129,9 +129,9 @@ uv run --no-project python -m examples.model_demo
 
 V2 的 `emotion_scores` 提供 17 類 Softmax 分數。用 `DiaryAnalyzer(model).analyze_daily_emotions(entries)` 可依 `entry_date` 彙整同一人的日記。每篇 `body` 的全文分數占相同權重，最高平均分數對應當日主要情緒。輸入格式與分數解讀見[每日平均情緒](docs/model.md#每日平均情緒)。
 
-研究分析可用 `analyze(text, article_id='local')` 取得額外的 VAD 分數、校準座標、情緒分布和軌跡。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT。
+本機 Python 推論使用 [V2 分類器](inference/emotion_classifier.py)。三軸預測、座標校準、格線分類與相關實驗已移至私有庫的 `experiments/vad/`。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT。
 
-在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、逐字分詞和模擬分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。
+在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、模擬模型和分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。
 
 ```sh
 python -m pip install -r requirements-dev.txt
@@ -159,11 +159,10 @@ finally { Remove-Item Env:RUN_VAD_MODEL }
 
 ## 本機示範與批次實驗
 
-從專案根目錄執行。先安裝 `requirements-ml.txt`。本機示範直接輸出文字與情緒標籤，無需安裝繪圖套件。下列示範使用 [模型選項](inference/checkpoint.py)。預設使用微調模型（`finetuned`），首次使用會自動下載，失敗時會顯示錯誤。加上 `--model base` 可使用固定版本的公開模型，首次載入可能需要下載權重。
+安裝 `requirements-ml.txt` 後，從專案根目錄執行。下列示範共用 V2 模型與快取，首次執行時會自動安裝模型。
 
 ```powershell
-# 用相同的合成短句比較原始模型和 V2 的情緒標籤
-uv run --no-project python -m examples.model_demo --model base
+# 查看每篇合成短文的 17 類分數
 uv run --no-project python -m examples.model_demo
 
 # 驗證切割與換行，再查看合成日記的段落與全文情緒
@@ -176,11 +175,11 @@ uv run --no-project python -m examples.daily_demo
 
 | 目錄 | 用途 |
 | --- | --- |
-| `preprocessing/` | 讀取研究資料、正規化、分句及長句切割 |
-| `inference/` | 模型、聚合、座標校準、情緒分類 |
-| `examples/` | 單篇示範與資料探索。只有 `python -m examples.dataset_demo` 需要私有 v001 語料 |
+| `preprocessing/` | 正規化、分句及長句切割 |
+| `inference/` | V2 模型、情緒分類與每日平均 |
+| `examples/` | 單篇、分段與每日情緒示範 |
 | `scripts/` | CUDA 環境檢查 |
-| `evaluation/` | 瀏覽器模型評估與實驗 A 的分組統計 |
+| `evaluation/` | 瀏覽器模型評估 |
 | `tests/` | Python 與前端自動化測試 |
 
 批次實驗入口與輸出規則見私有庫 README。單篇示範不需要私有語料。
@@ -197,7 +196,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 
 ## 在本機從前端跑模型
 
-停止前面的靜態伺服器後，在專案根目錄的 Python 虛擬環境執行下列指令。首次啟動會下載固定版本的公開 MacBERT 權重。
+停止前面的靜態伺服器後，在專案根目錄的 Python 虛擬環境執行下列指令。本機服務與示範共用 V2 權重。內文占 85%，標題占 15%，缺少有效標題時只使用內文。
 
 ```sh
 python -m pip install -r requirements-ml.txt

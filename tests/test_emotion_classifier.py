@@ -10,13 +10,13 @@ def test_context_head(label, name):
     weights[0, label] = 2
     weights[2, 3] = 1
     result = classify_context(np.array([[3.0, 1.0], [999.0, 1.0]]), np.ones((2, 2)), weights)
-    assert result['emotion'] == name
+    assert result['emotion_name'] == name
     scores = result['emotion_scores']
     assert len(scores) == 17
     assert sum(scores.values()) == pytest.approx(1.0)
     assert scores[name] == pytest.approx(np.exp(2) / (np.exp(2) + np.exp(1) + 15))
     assert max(scores, key=scores.get) == name
-    assert (result['row'], result['column']) == (divmod(label, 4) if label != 16 else (None, None))
+    assert result['emotion_id'] == ('neutral' if label == 16 else f'vad-{label // 4}-{label % 4}')
 
 
 def test_context_softmax_is_stable_for_large_logits():

@@ -30,15 +30,14 @@ def classify_context(vector, center, weights):
     features = vector - center
     features /= np.maximum(np.linalg.norm(features, axis=-1, keepdims=True), 1e-8)
     scores = features.ravel() @ weights
-    if scores.shape != (17,) or not np.isfinite(scores).all():
+    if scores.shape != (len(EMOTION_NAMES),) or not np.isfinite(scores).all():
         raise ValueError('Invalid context scores')
     label = int(scores.argmax())
-    row, column = (None, None) if label == 16 else divmod(label, 4)
+    name = EMOTION_NAMES[label]
     exp_scores = np.exp(scores.astype(np.float64) - scores[label])
     normalized = exp_scores / exp_scores.sum()
     return {
-        'emotion': EMOTION_NAMES[label],
-        'row': row,
-        'column': column,
+        'emotion_name': name,
+        'emotion_id': EMOTION_IDS[name],
         'emotion_scores': dict(zip(EMOTION_NAMES, normalized.tolist(), strict=True)),
     }

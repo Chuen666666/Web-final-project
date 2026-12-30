@@ -8,15 +8,13 @@ from threading import Lock
 from time import time
 from urllib.parse import urlsplit
 
-from inference.calibration import calibrate
-from inference.checkpoint import MODEL_NAME, MODEL_REVISION
-from inference.mood_meter import classify_mood
+from inference.checkpoint import load_model
+from inference.emotion_classifier import EMOTION_IDS
 
 
 FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
 ANALYSIS_PATH = '/api/v1/analysis'
-TAXONOMY_VERSION = 'mood-meter-1'
-MODEL_GENERATION = 2
+MODEL_GENERATION = 3
 TITLE_WEIGHT = 0.15
 FIREBASE_PROJECT = 'diary-chuen666666'
 MAX_BODY_BYTES = 32_768
@@ -24,27 +22,26 @@ MAX_DIARY_LENGTH = 5_000
 MAX_TITLE_LENGTH = 80
 
 
-def summarize_analysis(analyzer, body, title=''):
-    article = analyzer.analyze(body, article_id='request')['aggregation']['article']
-    mood = article['mood']
+def summarize_analysis(model, body, title=''):
+    prediction = model.predict_emotion(body)
+    winner = prediction['emotion_name']
     if title.strip():
         try:
-            title_scores = analyzer.analyze(title, article_id='title')['aggregation']['article']
+            title_scores = model.predict_emotion(title)['emotion_scores']
         except ValueError:
             title_scores = None
         if title_scores:
-            valence, arousal = (
-                article[axis] * (1 - TITLE_WEIGHT) + title_scores[axis] * TITLE_WEIGHT
-                for axis in ('valence', 'arousal')
+            body_scores = prediction['emotion_scores']
+            winner = max(
+                EMOTION_IDS, key=lambda name: (1 - TITLE_WEIGHT) * body_scores[name] + TITLE_WEIGHT * title_scores[name]
             )
-            mood = classify_mood(**calibrate(valence, arousal))
-    emotion_id = 'neutral' if mood['row'] is None else f'vad-{mood["row"]}-{mood["column"]}'
+
     return {
-        'emotion_id': emotion_id,
-        'emotion_name': mood['emotion'],
-        'model_version': f'{MODEL_NAME}@{MODEL_REVISION}',
+        'emotion_id': EMOTION_IDS[winner],
+        'emotion_name': winner,
+        'model_version': prediction['model_version'],
         'model_generation': MODEL_GENERATION,
-        'taxonomy_version': TAXONOMY_VERSION,
+        'taxonomy_version': prediction['taxonomy_version'],
     }
 
 
@@ -72,8 +69,8 @@ def verify_token(token):
 
 
 class AnalysisHandler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, analyzer, analysis_lock, **kwargs):
-        self.analyzer = analyzer
+    def __init__(self, *args, model, analysis_lock, **kwargs):
+        self.model = model
         self.analysis_lock = analysis_lock
         super().__init__(*args, directory=str(FRONTEND), **kwargs)
 
@@ -121,7 +118,7 @@ class AnalysisHandler(SimpleHTTPRequestHandler):
 
         try:
             with self.analysis_lock:
-                result = summarize_analysis(self.analyzer, body, title)
+                result = summarize_analysis(self.model, body, title)
         except Exception:
             return self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {'code': 'analysis_failed'})
         return self.send_json(HTTPStatus.OK, result)
@@ -146,15 +143,11 @@ class AnalysisHandler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Serve the local diary preview with VAD inference')
+    parser = argparse.ArgumentParser(description='Serve the local diary preview with V2 inference')
     parser.add_argument('--port', type=int, default=8000)
     args = parser.parse_args()
 
-    from inference.analyzer import DiaryAnalyzer
-    from inference.model import VADModel
-
-    analyzer = DiaryAnalyzer(VADModel(MODEL_NAME, revision=MODEL_REVISION))
-    handler = partial(AnalysisHandler, analyzer=analyzer, analysis_lock=Lock())
+    handler = partial(AnalysisHandler, model=load_model(), analysis_lock=Lock())
     with ThreadingHTTPServer(('127.0.0.1', args.port), handler) as server:
         print(f'http://localhost:{server.server_port}/', flush=True)
         server.serve_forever()

@@ -4,7 +4,7 @@
 
 ## 與本機分析器的銜接
 
-[本機試閱](../README.md#在本機從前端跑模型)在同一個來源提供 `POST /api/v1/analysis`。前端傳送 `Authorization: Bearer <Firebase ID token>` 與 JSON 本文 `{"body":"日記文字","title":"選填標題"}`，內文最多 5,000 字，標題最多 80 字。此端點不儲存日記。
+[本機試閱](../README.md#在本機從前端跑模型)在同一個來源提供 `POST /api/v1/analysis`。前端傳送 `Authorization: Bearer <Firebase ID token>` 與 JSON 本文 `{"body":"日記文字","title":"選填標題"}`，內文最多 5,000 字，標題最多 80 字。此端點不儲存日記。第 3 代本機預覽使用 MacBERT V2，對 17 類分數逐類加權，內文占 85%，標題占 15%。標題空白或沒有有效 token 時使用完整內文分數。
 
 成功回應包含 `emotion_id`、`emotion_name`、`model_version`、`model_generation` 及 `taxonomy_version`。中性的識別碼是 `neutral`，Mood Meter 的格子用 `vad-<row>-<column>`，列欄從 0 起算。回應設定為禁止快取。前端將回應綁定發送推論時的日記版本，期間統計每篇日記至多計一次。
 

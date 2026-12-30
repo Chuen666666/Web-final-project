@@ -16,8 +16,7 @@ def main():
     for text in DEMO_TEXTS:
         prediction = model.predict_emotion(text)
         print(f'{prediction["emotion_name"]}  {text}')
-        if 'emotion_scores' in prediction:
-            print('  '.join(f'{name} {score:.2%}' for name, score in prediction['emotion_scores'].items()))
+        print('  '.join(f'{name} {score:.2%}' for name, score in prediction['emotion_scores'].items()))
 
 
 if __name__ == '__main__':
