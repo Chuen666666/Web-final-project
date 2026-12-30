@@ -20,6 +20,7 @@
 
 - 先以合成日記測試新增、儲存失敗、分析中、成功、未判定、重試及統計空狀態。
 - 本機暫存介面使用 `frontend/diary.js`，正式站使用 `frontend/persistent-diary.js` 串接[日記 API](api.md)。正式站由後端檢查日記擁有權。
+- 本機試閱的[分析回應](api.md#與本機分析器的銜接)標記第 3 代，但[日記畫面](../frontend/diary-views.js)的「目前模型」沿用[瀏覽器設定](../frontend/model-metadata.js)的第 2 代。核對本機模型時請以該篇回應中的 `model_generation` 和 `model_version` 為準。
 - 比例圖在頁面標示日期範圍、分母與分析涵蓋篇數，手機與鍵盤操作時同樣可讀。
 - 在結果、統計及後續分享畫面使用一致提示。
 

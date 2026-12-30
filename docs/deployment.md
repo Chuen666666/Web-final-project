@@ -25,7 +25,7 @@ npx wrangler deploy
 
 部署前確認[瀏覽器資產發行版](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-browser-q8-2)的資產齊全。資產發行版 v2 將 ONNX 和 WASM 以 gzip 傳輸。更新權重時另發資產版，同步更新[模型版本資料](../frontend/model-metadata.js)的版本與雜湊。權重或產品推論方式有變動時提升世代。驗收時登入並確認模型準備狀態，建立合成日記等待自動分析，再測同代重判、全選舊代及失敗時保留結果。
 
-Python 同源推論仍可用於[本機模型試閱](../README.md#在本機從前端跑模型)。
+[本機模型試閱](../README.md#在本機從前端跑模型)由 Python 載入[另一份 V2 ZIP](model.md#微調模型交接)。發佈該 ZIP 只會影響使用相應下載設定的 Python 環境。正式站仍載入 `vad-browser-q8-2` 的瀏覽器資產。
 
 ## Google 登入
 
