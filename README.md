@@ -14,6 +14,8 @@
 
 ## 訓練資料
 
+只要執行模型，可直接跳到[微調模型的本機推論](#微調模型的本機推論)。以下設定供蒐集語料、訓練及研究實驗使用。
+
 研究語料存放在 [WebFinalProject_TrainingData（私有 GitHub repo）](https://github.com/Chuen666666/WebFinalProject_TrainingData)。組員接受邀請後，在 `Web-final-project` 根目錄執行以下指令，把資料 repo clone 到旁邊。
 
 ```sh
@@ -28,11 +30,19 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 ## 目前進度
 
+| 使用情境 | 情緒如何產生 | 可以取得的結果 |
+| --- | --- | --- |
+| [本機 Python](#微調模型的本機推論) | 微調後的 MacBERT V2 直接分類 | 全文、各句的 17 類分數及主要情緒，也能按日平均 |
+| [本機登入試閱](#在本機從前端跑模型) | 第 3 代 API 合併 V2 內文與標題分數 | 單篇主要情緒與版本，日記暫存在分頁 |
+| [正式網站](docs/deployment.md#正式模型與資料庫) | 第 2 代瀏覽器模型用 ONNX INT8 預測情緒座標，再依格線分類 | 日記與主要情緒存入 D1，按篇統計期間分布 |
+
+三者共用 [17 類情緒標籤](docs/model.md#情緒標籤)。V2 是本機分類層版本，與網站顯示的模型世代分開編號。
+
 導覽列左上角以打開的日記作為網站標誌，點擊可回到首頁。瀏覽器分頁以墨綠色日記圖示識別網站。
 
 未登入時，首頁介紹日記、情緒分析與回顧功能。點「查看使用說明」可查閱操作步驟、分析規格、統計方式與資料保存資訊。點右上角的「登入」並完成 Google 驗證後，即可開啟「我的日記」。情緒統計和使用說明可從導覽列開啟。登出會回到公開首頁。
 
-正式站登入後在背景準備裝置上的 MacBERT 模型，首次下載約 94 MB。瀏覽器重用已驗證權重，並在正式版本準備好後清除網站快取裡的舊 ONNX 權重。新日記或編輯後的新版會在儲存成功時自動分析。第 2 代沿用公開 `Pectics/vad-macbert` 的 ONNX INT8 權重，內文占 85%、標題占 15%，沒有可用標題時使用完整的內文分數。日記列表每頁載入最多 25 則摘要，統計由資料庫彙總。[部署與模型下載說明](docs/deployment.md)
+正式站登入後在背景準備裝置上的 MacBERT 模型，首次下載約 94 MB。瀏覽器重用已驗證權重，並在正式版本準備好後清除網站快取裡的舊 ONNX 權重。新日記或編輯後的新版會在儲存成功時自動分析。第 2 代沿用公開 `Pectics/vad-macbert` 的 ONNX INT8 權重。瀏覽器將內文與標題的愉悅度和喚醒度各按 85% 和 15% 合併，沒有可用標題時只採內文，再依座標判定情緒。日記列表每頁載入最多 25 則摘要，統計由資料庫彙總。[部署與模型下載說明](docs/deployment.md)
 
 日記會顯示上次分析的模型世代。每篇可在詳情隨時重新分析，也可在列表勾選多篇。「全選舊模型結果」涵蓋所有分頁。既有結果會保留到新分析成功。
 
@@ -67,15 +77,17 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 ### Website
 
+正式站目前採用 Cloudflare Worker 和 D1。以下 Apache、PHP 與 MySQL 項目列為課程要求，需另確認現有部署是否符合。
+
 - [ ] 自行架設 Server（Apache + PHP + MySQL）
 - [ ] 用 PHP + MySQL 存日記與分析結果
-- [ ] 用 Ajax 串接前端與後端
-- [ ] 情緒統計的資料視覺化圖表
+- [x] 用 Ajax 串接前端與後端（Fetch API）
+- [x] 情緒統計的資料視覺化圖表
 - [ ] 確認有互動式頁面且至少 2 個功能（進行中）
 - [ ] 錄製 Final Project Video（作業 5，腳本初稿見 [專題影片腳本與分鏡](docs/video-script.md)）
 - [ ] 2027/01/01 前完成並找老師 demo
 - [x] 前端部署到 Cloudflare（final.chuen666666.com）
-- [ ] 推論服務與排程部署
+- [x] 正式站在瀏覽器執行推論，儲存日記後自動分析
 
 ### 專題
 
@@ -89,92 +101,111 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 **B 模型訓練與評估**
 
-- [ ] 擬定情緒標籤集與標註指南
+- [x] 交付 MacBERT V2 分類層、公開下載與本機離線推論
+- [x] 實作逐句、全文與每日平均情緒分析
+- [x] 在 340 筆合成保留集上驗證 17 類準確率與 Macro-F1
+- [x] 統一 17 類情緒標籤及識別碼
+- [ ] 完成混合情緒、反諷與中性的標註指南
 - [ ] 建立簡單文字分類基線
 - [ ] 比較 BERT 系列候選模型（macro-F1、混淆矩陣）
 - [x] 交付版本化推論器（`emotion_id`、`model_version`、`taxonomy_version`）
 
 **C 後端 API 與統計**
 
-- [ ] 選定後端與資料庫（課程要求 PHP + MySQL，需和組員討論）
-- [ ] 實作日記 CRUD API 與 Firebase ID token 驗證
-- [ ] 分析狀態與重試流程
-- [ ] 期間情緒統計 API（`emotion-summary`）
+- [ ] 向老師確認 Worker 與 D1 是否符合課程要求
+- [x] 實作日記 CRUD API 與 Firebase ID token 驗證
+- [x] 分析狀態與重試流程
+- [x] 期間情緒統計 API（`GET /api/v1/diaries/summary`）
 
 **D 日記前端**
 
 - [x] Google 登入與公開使用說明
 - [x] 寫日記、編輯、篩選與期間統計
-- [ ] 把 `diary.js` 資料介面接到後端 API
+- [x] 正式站透過 `persistent-diary.js` 串接日記 API，本機試閱保留 `diary.js` 暫存
 - [ ] 就診或諮詢分享頁（後續）
 
 ### 系統架構圖
 
-- [ ] 畫系統架構圖（Server、PHP／MySQL、模型推論、前端）
-- [ ] 畫資料流程圖（語料 → 模型 → 推論 → 統計）
+- [x] 繪製[現行架構與資料流程圖](docs/architecture.md)，區分正式站、本機試閱和模型訓練
+- [ ] 課程後端要求確認後，定稿報告與海報用架構圖
 
 ## 微調模型的本機推論
 
-安裝 `requirements-ml.txt` 後，在主專案根目錄執行下列範例。首次使用微調版時，若本機沒有模型或對應的 ZIP，程式會從主專案的公開 GitHub Release 下載約 381 MB 的模型，無須 GitHub 登入或權杖。驗證大小與 SHA-256 後，模型會安裝至 `data/v002-va-5e-6/`。之後可離線使用，無須另行下載訓練資料。推論器使用校準後的正負向與中性、三層語意相似度和 0.06 關鍵詞輔助，輸出單篇情緒及版本。詳見[模型檔案與 Python 呼叫方式](docs/model.md#微調模型交接)。
+從主專案根目錄開啟 PowerShell。新環境先建立 `.venv` 並安裝推論套件。已有可用環境可直接執行最後一行，預設使用 `finetuned`。若已裝 CUDA 版 PyTorch，請先依[測試步驟](#真實模型測試)預覽套件變動。
 
 ```powershell
+if (-not (Test-Path .\.venv)) { uv venv --python 3.12 }
+uv pip install -r requirements-ml.txt
 uv run --no-project python -m examples.model_demo
 ```
 
+首次推論若沒有可用的本機模型或 ZIP，程式會從主專案的公開 GitHub Release 下載約 380 MB 的 ZIP，驗證大小和 SHA-256 後安裝到 `data/v002-va-5e-6/`。無須登入 GitHub、取得私有語料或重新訓練。看到版本含 `context-v2:ea8a7c0eff0f` 即載入本版分類層。後續會重用本機檔案，離線安裝與舊快取升級見[模型交接](docs/model.md#微調模型交接)。
+
 ## 單篇日記分析與測試
 
-可重跑的[模型準確度與極限測試](docs/model-evaluation.md)使用網站實際的瀏覽器模型，報告精確標籤準確率、macro-F1、混淆矩陣、反諷與混合情緒等案例，以及長文的推論結果和時間。
+[本機 V2 評估](docs/model-evaluation.md#本機-v2-評估)在 340 筆合成短日記上得到 17 類準確率 **90.00%**（306/340）、Macro-F1 **0.9008**。這是只用內文的全文分類結果。[瀏覽器評估](docs/model-evaluation.md#瀏覽器模型評估)使用另一批 34 筆參考案例，另測反諷、混合情緒和長文。兩組分數不能直接比較。
 
-[DiaryAnalyzer](inference/analyzer.py) 已可在本機分析單篇日記。它會整理換行、按標點分句，將過長的句子切成每段最多 256 個 token（含特殊符號）。同一句內依有效 token 數加權，再將各句等權平均，輸出整篇與逐句的 VAD（愉悅度、喚醒度、支配度）。本機還會將愉悅度與喚醒度轉換為 4×4 Mood Meter 座標，提供中性判定、句子情緒分布及變化軌跡。正式站由瀏覽器執行量化 ONNX 版本的 MacBERT，提供單篇日記的主要情緒標籤。
+執行 `uv run --no-project python -m examples.diary_demo` 可查看每段及全文的情緒。[DiaryAnalyzer](inference/analyzer.py) 的 `analyze_emotions(text)` 會用 `preprocessing/chunker.py` 正規化文字、依標點切句。微調版直接用 V2 對各句和整篇日記獨立分類。超過 256 tokens 的文字會分塊，合併各塊的語意向量後再分類。
 
-在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、逐字分詞和模擬分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。
+V2 的 `emotion_scores` 提供 17 類 Softmax 分數。用 `DiaryAnalyzer(model).analyze_daily_emotions(entries)` 可依 `entry_date` 彙整同一人的日記。每篇 `body` 的全文分數占相同權重，最高平均分數對應當日主要情緒。輸入格式與分數解讀見[每日平均情緒](docs/model.md#每日平均情緒)。
 
-```sh
-python -m pip install -r requirements-dev.txt
-python -m ruff check .
-python -m pytest -q tests
+本機 Python 推論使用 [V2 分類器](inference/emotion_classifier.py)。舊版 Python 的三軸預測、座標校準、格線分類與相關實驗保留在私有庫的 `experiments/vad/`。
+
+### 離線功能測試
+
+在專案根目錄的 Python 虛擬環境中執行下列指令。CI 使用 Python 3.10 和 pytest，同時收集原有 unittest 文件測試與分析器測試。安裝套件後，預設測試以合成文字、模擬模型和分數檢查分析流程，可離線執行，無需 GPU、模型權重或私有語料。
+
+```powershell
+if (-not (Test-Path .\.venv)) { uv venv --python 3.12 }
+uv pip install -r requirements-dev.txt
+uv run --no-project python -m ruff check .
+uv run --no-project python -m pytest -q tests
 ```
 
 只需要 NumPy 時可安裝 `requirements.txt`。開發測試用的 `requirements-dev.txt` 和推論分析用的 `requirements-ml.txt` 都會引入這份基礎清單。後者包含 PyTorch、Transformers，以及批次分析用的 pandas 和 tqdm。
 
-要測試真實模型，建議使用 Python 3.12。在 GPU 環境中先選好適合硬體的 PyTorch 版本，清單未指定 CUDA 來源。使用 uv 時先預覽，確認不會替換所需的 PyTorch 版本後再安裝。
+### 真實模型測試
+
+建議使用 Python 3.12。在 GPU 環境中先選好適合硬體的 PyTorch 版本，清單未指定 CUDA 來源。使用 uv 時先預覽，確認不會替換所需的 PyTorch 版本後再安裝。
 
 ```powershell
 uv pip install --dry-run -r requirements-dev.txt -r requirements-ml.txt
 uv pip install -r requirements-dev.txt -r requirements-ml.txt
 uv pip check
 ```
-本機使用 Python 3.12、PyTorch 2.16.0+cu132 和 Transformers 5.27.1。下方的真實模型測試會使用同一套微調模型下載與快取流程。CUDA 不可用時會使用 CPU。
+
+`RUN_VAD_MODEL` 沿用舊名稱。設為 `1` 會讓分析器測試載入真正的 V2 模型，CUDA 不可用時使用 CPU。這組測試檢查推論流程，準確率另以保留集計算。
 
 ```powershell
-python scripts/check_cuda.py
+uv run --no-project python scripts/check_cuda.py
 $env:RUN_VAD_MODEL = '1'
-try { python -m pytest -q tests/test_analyzer.py }
+try { uv run --no-project python -m pytest -q tests/test_analyzer.py }
 finally { Remove-Item Env:RUN_VAD_MODEL }
 ```
 
 ## 本機示範與批次實驗
 
-從專案根目錄執行。先安裝 `requirements-ml.txt`，其中已包含繪圖用的 Matplotlib 和 Seaborn。下列示範使用 [模型選項](inference/checkpoint.py)。預設使用微調模型（`finetuned`），首次使用會自動下載，失敗時會顯示錯誤。加上 `--model base` 可使用固定版本的公開模型，首次載入可能需要下載權重。
+安裝 `requirements-ml.txt` 後，從專案根目錄執行。四個示範共用模型快取。`chunker_demo` 只載入分詞器，其餘三個示範使用 V2 分類器。
 
 ```powershell
-# 用相同的合成短句比較原始 VAD 和全文情緒
-uv run --no-project python -m examples.model_demo --model base
+# 查看每篇合成短文的 17 類分數
 uv run --no-project python -m examples.model_demo
 
-# 驗證切割與換行，再查看合成日記的逐句軌跡
+# 驗證切割與換行，再查看合成日記的段落與全文情緒
 uv run --no-project python -m examples.chunker_demo
 uv run --no-project python -m examples.diary_demo
+
+# 查看兩天合成日記的主要情緒與 17 類平均分數
+uv run --no-project python -m examples.daily_demo
 ```
 
 | 目錄 | 用途 |
 | --- | --- |
-| `preprocessing/` | 讀取研究資料、正規化、分句及長句切割 |
-| `inference/` | 模型、聚合、座標校準、情緒分類 |
-| `examples/` | 單篇示範與資料探索。只有 `python -m examples.dataset_demo` 需要私有 v001 語料 |
+| `preprocessing/` | 正規化、分句及長句切割 |
+| `inference/` | V2 模型、情緒分類與每日平均 |
+| `examples/` | 單篇、分段與每日情緒示範 |
 | `scripts/` | CUDA 環境檢查 |
-| `evaluation/` | 實驗 A 的分組統計與研究圖表 |
-| `visualization/` | 單篇日記的 Mood Meter 圖 |
+| `evaluation/` | 瀏覽器模型評估 |
 | `tests/` | Python 與前端自動化測試 |
 
 批次實驗入口與輸出規則見私有庫 README。單篇示範不需要私有語料。
@@ -191,11 +222,11 @@ python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 
 ## 在本機從前端跑模型
 
-停止前面的靜態伺服器後，在專案根目錄的 Python 虛擬環境執行下列指令。首次啟動會下載固定版本的公開 MacBERT 權重。
+停止前面的靜態伺服器後，在專案根目錄的 Python 虛擬環境執行下列指令。本機服務與示範共用 V2 權重。內文占 85%，標題占 15%，缺少有效標題時只使用內文。
 
-```sh
-python -m pip install -r requirements-ml.txt
-python -m backend.analysis_server
+```powershell
+uv pip install -r requirements-ml.txt
+uv run --no-project python -m backend.analysis_server
 ```
 
 開啟 [本機模型試閱](http://localhost:8000/)。Firebase 的 Authorized domains 須包含 `localhost` 才能在這個網址使用 Google 登入。登入後儲存一篇日記，會由本機服務自動分析，結果可用於這個分頁的篩選與統計。本機日記暫存在分頁，重新整理後清除。模型來源、限制和 API 欄位見[模型說明](docs/model.md)及 [API 文件](docs/api.md)。
@@ -214,7 +245,7 @@ PR 合併後，確認分支最新改動已納入、沒有其他開啟中的 PR �
 - [資料來源、私人日記與儲存規劃](docs/database.md)
 - [模型訓練、評估與推論](docs/model.md)
 - [日記介面與後續前端工作](docs/web-design.md)
-- [前後端 API 草案](docs/api.md)
+- [正式站與本機試閱 API](docs/api.md)
 - [小論文架構](docs/thesis-outline.md)
 - [部署規劃](docs/deployment.md)
 - [專題影片腳本與分鏡](docs/video-script.md)

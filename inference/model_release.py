@@ -1,5 +1,6 @@
 """Install the pinned public model release on first use."""
 
+import filecmp
 import hashlib
 import os
 import shutil
@@ -12,19 +13,14 @@ import requests
 
 
 REPO = 'Chuen666666/Web-final-project'
-TAG = 'vad-v002-5e-6-kw006-v1'
-ASSET = 'v002-va-5e-6-81fe4b579eee-kw006.zip'
-SHA256 = '018ab47c2705e70feb17676a9e512d9fd1965298562b057444b6189543cab45f'
-SIZE = 381210984
+TAG = 'vad-v002-5e-6-context-v2-r2'
+ASSET = 'v002-va-5e-6-context-v2-ea8a7c0eff0f-r2.zip'
+SHA256 = '20df769016b4a81d0759ab1e592733284e5df614f4be9bbb35865366bbb15fd7'
+SIZE = 380082628
 DOWNLOAD_URL = f'https://github.com/{REPO}/releases/download/{TAG}/{ASSET}'
-FILES = (
-    'config.json',
-    'model.safetensors',
-    'tokenizer.json',
-    'tokenizer_config.json',
-    'mood-thresholds-polarity-v2.json',
-    'mood-semantic-b.npz',
-)
+CONTEXT_HEAD = 'mood-context-v2.npz'
+BASE_FILES = ('config.json', 'model.safetensors', 'tokenizer.json', 'tokenizer_config.json')
+FILES = (*BASE_FILES, CONTEXT_HEAD)
 
 
 def _download(path):
@@ -63,7 +59,17 @@ def _complete(directory):
 def ensure_model(directory: Path) -> Path:
     if _complete(directory):
         return directory
-    if directory.exists() and (not directory.is_dir() or directory.is_symlink() or any(directory.iterdir())):
+    upgrade = (
+        directory.is_dir()
+        and not directory.is_symlink()
+        and not (directory / CONTEXT_HEAD).exists()
+        and all((directory / name).is_file() for name in BASE_FILES)
+    )
+    if (
+        not upgrade
+        and directory.exists()
+        and (not directory.is_dir() or directory.is_symlink() or any(directory.iterdir()))
+    ):
         raise RuntimeError(f'Incomplete model at {directory}. Move it aside before retrying. No files were replaced.')
     local = directory.parent / ASSET
     if not local.is_file() and os.getenv('HF_HUB_OFFLINE', '').lower() in ('1', 'true', 'yes', 'on'):
@@ -79,11 +85,27 @@ def ensure_model(directory: Path) -> Path:
         staged = Path(work) / 'model'
         staged.mkdir()
         with ZipFile(archive) as bundle:
-            if set(bundle.namelist()) != {f'v002-va-5e-6/{name}' for name in FILES}:
+            if len(bundle.namelist()) != len(FILES) or set(bundle.namelist()) != {
+                f'v002-va-5e-6/{name}' for name in FILES
+            }:
                 raise RuntimeError('Unexpected files in model archive')
             for name in FILES:
                 with bundle.open(f'v002-va-5e-6/{name}') as source, (staged / name).open('xb') as target:
                     shutil.copyfileobj(source, target)
+        if upgrade:
+            if not all(filecmp.cmp(directory / name, staged / name, shallow=False) for name in BASE_FILES):
+                raise RuntimeError(f'Legacy files differ at {directory}. Move them aside before retrying.')
+            # Publish only the verified new file, without replacing a concurrent installation.
+            try:
+                source, target = staged / CONTEXT_HEAD, directory / CONTEXT_HEAD
+                if os.name == 'nt':
+                    source.rename(target)
+                else:
+                    os.link(source, target)
+            except FileExistsError:
+                if not filecmp.cmp(directory / CONTEXT_HEAD, staged / CONTEXT_HEAD, shallow=False):
+                    raise
+            return directory
         try:
             if directory.is_dir() and not any(directory.iterdir()):
                 directory.rmdir()

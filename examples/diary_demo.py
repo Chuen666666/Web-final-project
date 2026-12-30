@@ -1,5 +1,3 @@
-import json
-
 from inference.analyzer import DiaryAnalyzer
 from inference.checkpoint import load_model, parse_model
 
@@ -17,13 +15,11 @@ def main():
         '感覺之前的努力終於有了回報。'
     )
 
-    result = analyzer.analyze(text, article_id='diary_001')
+    result = analyzer.analyze_emotions(text)
+    for paragraph in result['paragraphs']:
+        print(f'第 {paragraph["paragraph_id"]} 段  {paragraph["emotion_name"]}  {paragraph["text"]}')
 
-    print(json.dumps(result, ensure_ascii=False, indent=4))
-
-    from visualization.mood_meter import plot_mood_meter
-
-    plot_mood_meter(result)
+    print(f'全文情緒  {result["article"]["emotion_name"]}')
 
 
 if __name__ == '__main__':

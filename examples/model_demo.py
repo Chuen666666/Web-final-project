@@ -13,12 +13,10 @@ DEMO_TEXTS = [
 def main():
     model = load_model(parse_model())
     print(f'Model: {model.model_version}')
-    results = model.predict_batch(DEMO_TEXTS, batch_size=16)
-    for text, result in zip(DEMO_TEXTS, results, strict=True):
-        print(text)
-        print(result)
-        print(model.predict_emotion(text)['emotion_name'])
-        print('-' * 50)
+    for text in DEMO_TEXTS:
+        prediction = model.predict_emotion(text)
+        print(f'{prediction["emotion_name"]}  {text}')
+        print('  '.join(f'{name} {score:.2%}' for name, score in prediction['emotion_scores'].items()))
 
 
 if __name__ == '__main__':
