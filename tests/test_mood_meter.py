@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from inference.mood_meter import KEYWORD_MARGIN, classify_context, classify_mood, select_semantic_label
+from inference.mood_meter import classify_context, classify_mood
 
 
 @pytest.mark.parametrize(
@@ -66,31 +66,6 @@ def test_boundaries(valence, arousal, expected):
 def test_invalid_coordinates(valence, arousal):
     with pytest.raises(ValueError):
         classify_mood(valence, arousal)
-
-
-@pytest.mark.parametrize(
-    ('gap', 'text', 'expected'),
-    [
-        (0.059, '我很開心', 7),
-        (0.060, '我很開心', 7),
-        (0.061, '我很開心', 6),
-        (0.059, '我並不開心', 6),
-        (0.059, '我很愉快，也很開心', 6),
-        (0.059, '沒有關鍵詞', 6),
-    ],
-)
-def test_keyword_assist_only_for_close_same_polarity_candidates(gap, text, expected):
-    assert KEYWORD_MARGIN == 0.06
-    scores = np.full(17, -1.0)
-    scores[6], scores[7] = gap, 0
-    scores[0] = 0.9
-    assert select_semantic_label(scores, True, text) == expected
-    assert select_semantic_label(scores, False, text) == 0
-
-
-def test_semantic_scores_reject_nonfinite_values():
-    with pytest.raises(ValueError, match='similarity'):
-        select_semantic_label(np.full(17, np.nan), True, '今天散步。')
 
 
 @pytest.mark.parametrize(('label', 'name'), [(0, '憤怒'), (12, '沮喪'), (15, '安心'), (16, '中性')])

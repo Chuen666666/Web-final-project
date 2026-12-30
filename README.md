@@ -115,7 +115,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 ## 微調模型的本機推論
 
-安裝 `requirements-ml.txt` 後，在主專案根目錄執行下列範例。首次使用微調版時，若本機沒有模型或對應的 ZIP，程式會從主專案的公開 GitHub Release 下載約 381 MB 的模型，無須 GitHub 登入或權杖。驗證大小與 SHA-256 後，模型會安裝至 `data/v002-va-5e-6/`。之後可離線使用，無須另行下載訓練資料。新版 ZIP 已包含 `mood-context-v2.npz`，全文由 MacBERT 直接判斷 17 類。首次執行會自動升級相符的舊版六檔快取，啟動版本會顯示 `context-v2`。詳見[模型檔案與 Python 呼叫方式](docs/model.md#微調模型交接)。
+安裝 `requirements-ml.txt` 後，在主專案根目錄執行下列範例。首次使用微調版時，若本機沒有模型或對應的 ZIP，程式會從主專案的公開 GitHub Release 下載約 380 MB 的模型，無須 GitHub 登入或權杖。驗證大小與 SHA-256 後，模型會安裝至 `data/v002-va-5e-6/`。之後可離線使用，無須另行下載訓練資料。新版 ZIP 僅包含權重、分詞器、相關設定與 `mood-context-v2.npz`，全文由 MacBERT 直接判斷 17 類。首次執行會自動升級相符的舊版六檔快取，啟動版本會顯示 `context-v2`。詳見[模型檔案與 Python 呼叫方式](docs/model.md#微調模型交接)。
 
 ```powershell
 uv run --no-project python -m examples.model_demo

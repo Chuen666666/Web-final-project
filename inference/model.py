@@ -1,6 +1,4 @@
 import hashlib
-import json
-import math
 from pathlib import Path
 
 import numpy as np
@@ -8,10 +6,9 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from inference.analyzer import DiaryAnalyzer
-from inference.calibration import AROUSAL_CENTER, AROUSAL_SCALE, VALENCE_CENTER, VALENCE_SCALE
 from inference.checkpoint import MODEL_DIR, MODEL_NAME
 from inference.model_release import ensure_model
-from inference.mood_meter import KEYWORD_MARGIN, MOOD_MATRIX, classify_context, select_semantic_label
+from inference.mood_meter import classify_context
 from preprocessing.chunker import chunk_article
 
 
@@ -74,41 +71,9 @@ class VADModel:
         """Install the default team release on demand. Explicit directories stay local."""
         directory = ensure_model(MODEL_DIR) if directory is None else Path(directory).resolve()
         context = directory / 'mood-context-v2.npz'
-        if context.is_file():
-            return cls._from_context(directory, context)
-        gate_path = directory / 'mood-thresholds-polarity-v2.json'
-        semantic_path = directory / 'mood-semantic-b.npz'
-        gate = json.loads(gate_path.read_text(encoding='utf-8'))
-        weights = _digest(directory / 'model.safetensors')
-        if gate['model'] != {
-            'weights_sha256': weights,
-            'tokenizer_sha256': _digest(directory / 'tokenizer.json'),
-            'transform': [VALENCE_CENTER, VALENCE_SCALE, AROUSAL_CENTER, AROUSAL_SCALE],
-        }:
-            raise ValueError('Checkpoint or calibration differs from the polarity profile')
-        with np.load(semantic_path, allow_pickle=False) as profile:
-            if (
-                profile['gate'].item() != _digest(gate_path)
-                or profile['calibration'].item() != gate['calibration_sha256']
-                or not np.array_equal(profile['layers'], LAYERS)
-            ):
-                raise ValueError('Semantic and polarity profiles do not match')
-            center = profile['center']
-            means = profile['means']
-        instance = cls(str(directory))
-        width = instance.model.config.hidden_size
-        if center.shape != (len(LAYERS), width) or means.shape != (17, len(LAYERS), width):
-            raise ValueError('Semantic profile dimensions do not match the checkpoint')
-        instance.is_finetuned = True
-        instance.center = center
-        instance.means = means
-        instance.neutral_center = gate['neutral_center']
-        instance.neutral_radius = gate['neutral_radius']
-        instance.valence_boundary = gate['valence'][1]
-        instance.model_version = (
-            f'v002-va-5e-6:{weights[:12]}:semantic-b:{_digest(semantic_path)[:12]}:kw-{KEYWORD_MARGIN}'
-        )
-        return instance
+        if not context.is_file():
+            raise FileNotFoundError(f'Missing V2 classification head: {context}')
+        return cls._from_context(directory, context)
 
     @classmethod
     def _from_context(cls, directory, context):
@@ -157,22 +122,11 @@ class VADModel:
         pooled = torch.cat(vectors).sum(dim=0) / token_count.clamp_min(1)
         return pooled.cpu().numpy()
 
-    def classify_finetuned_article(self, text: str, calibrated: dict) -> dict:
-        """Apply the local semantic classifier to a diary and its pooled coordinates."""
+    def classify_finetuned_article(self, text: str, calibrated: dict) -> dict:  # noqa: ARG002
+        """Classify diary text with the V2 head. Keep calibrated for analyzer compatibility."""
         if not self.is_finetuned:
             raise ValueError('Load the emotion profiles with VADModel.from_finetuned()')
-        if self.context_weights is not None:
-            return classify_context(self._semantic_vector(text), self.center, self.context_weights)
-        va = (calibrated['valence'], calibrated['arousal'])
-        if math.dist(va, self.neutral_center) <= self.neutral_radius:
-            return {'emotion': '中性', 'row': None, 'column': None}
-
-        vector = self._semantic_vector(text) - self.center
-        vector /= np.maximum(np.linalg.norm(vector, axis=-1, keepdims=True), 1e-8)
-        scores = np.einsum('lh,klh->kl', vector, self.means).mean(axis=1)
-        label = select_semantic_label(scores, va[0] >= self.valence_boundary, text)
-        row, column = divmod(label, 4)
-        return {'emotion': MOOD_MATRIX[row][column], 'row': row, 'column': column}
+        return classify_context(self._semantic_vector(text), self.center, self.context_weights)
 
     def predict_emotion(self, text: str) -> dict:
         """Classify one diary, returning only its label and versions."""
