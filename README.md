@@ -40,7 +40,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 導覽列左上角以打開的日記作為網站標誌，點擊可回到首頁。瀏覽器分頁以墨綠色日記圖示識別網站。
 
-網站頁尾的「GitHub」會另開公開專案儲存庫，可回報問題或提交 PR。[公開專案儲存庫](https://github.com/Chuen666666/Web-final-project)
+網站頁尾的「到 GitHub 回報問題」會另開公開專案儲存庫，可在 Issues 回報問題，也可提交 PR。[公開專案儲存庫](https://github.com/Chuen666666/Web-final-project)
 
 未登入時，首頁介紹日記、情緒分析與回顧功能。點「查看使用說明」可查閱操作步驟、分析規格、統計方式與資料保存資訊。點右上角的「登入」並完成 Google 驗證後，即可開啟「我的日記」。情緒統計和使用說明可從導覽列開啟。登出會回到公開首頁。
 
