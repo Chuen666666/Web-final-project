@@ -3,7 +3,7 @@
 torch==2.16.0
 transformers==5.27.1
 
-google-auth[requests]>=2.38,<3
+google-auth[requests]>=2.63.7,<3
 
 pandas==3.1.2
 tqdm==4.70.2
