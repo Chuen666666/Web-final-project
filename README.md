@@ -27,7 +27,7 @@
 - **情緒統計**按每篇日記的主要情緒計算指定期間的篇數、比例與每月趨勢。比例以該區間內有有效結果的篇數為分母。
 - **重新分析**可單篇或批次執行，也可以一次選取所有舊世代結果。同一日記版本的舊結果會保留到重判成功。
 
-正式站在瀏覽器執行 ONNX INT8 推論。日記與分析結果經登入後的 API 儲存到 Cloudflare D1。授權研究語料由私有儲存庫另外管理。[系統架構與資料流](docs/architecture.md)
+正式站在瀏覽器執行 ONNX INT8 推論。日記與分析結果經登入後的 API 儲存到 Cloudflare D1。授權研究語料由私有儲存庫另外管理。[正式站系統架構圖](docs/architecture.md#正式站系統架構圖)
 
 > 情緒結果供日記回顧與就診討論。醫療診斷、治療與處置以醫師的專業判斷為準。
 
@@ -119,7 +119,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 | 文件 | 內容 |
 | --- | --- |
-| [系統架構](docs/architecture.md) | 正式站、本機試閱與研究環境的資料流 |
+| [系統架構](docs/architecture.md) | Mermaid 架構圖，說明正式站的登入、推論與儲存，以及研究資料和模型的發布流程 |
 | [日記 API](docs/api.md) | 驗證、版本衝突、分析結果與統計口徑 |
 | [資料與儲存](docs/database.md) | 帳號日記、分析結果與研究語料 |
 | [Web 介面](docs/web-design.md) | 頁面、操作流程與驗收要點 |
@@ -168,7 +168,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 - [ ] 用 PHP + MySQL 存日記與分析結果
 - [x] 用 Ajax 串接前端與後端（Fetch API）
 - [x] 情緒統計的資料視覺化圖表
-- [ ] 確認有互動式頁面且至少 2 個功能（進行中）
+- [x] 實作多項互動功能，包含撰寫與編輯日記、篩選與情緒統計
 - [ ] 錄製 Final Project Video（作業 5，腳本初稿見 [專題影片腳本與分鏡](docs/video-script.md)）
 - [ ] 2027/01/01 前完成並找老師 demo
 - [x] 前端部署到 Cloudflare（final.chuen666666.com）
@@ -179,10 +179,9 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 **A 語料蒐集與前處理**
 
 - [ ] 確認候選日記來源的條款、robots.txt 與訓練許可（進行中）
-- [ ] 爬蟲輸出改成語料欄位，寫到訓練資料 repo 的 `raw/`（`feature/diary-crawler`）（進行中）
+- [x] 爬蟲以 JSON Lines 輸出語料欄位，預設寫到訓練資料儲存庫的 `raw/` |
 - [ ] 前處理：清理、去重、去識別
 - [ ] 交付 `processed/v001/` 的 `diaries.jsonl` 與 `manifest.json`
-- [ ] Push `feature/diary-crawler` 未推送的 commit 並開 PR
 
 **B 模型訓練與評估**
 
@@ -211,7 +210,7 @@ git clone https://github.com/Chuen666666/WebFinalProject_TrainingData.git ../Web
 
 ### 系統架構圖
 
-- [x] 繪製[現行架構與資料流程圖](docs/architecture.md)，區分正式站、本機試閱和模型訓練
+- [x] 繪製[正式站 Mermaid 架構圖](docs/architecture.md#正式站系統架構圖)及[研究與本機試閱資料流](docs/architecture.md#研究環境與本機試閱)
 - [ ] 課程後端要求確認後，定稿報告與海報用架構圖
 
 </details>
