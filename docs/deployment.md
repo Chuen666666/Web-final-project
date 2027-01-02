@@ -13,7 +13,7 @@ npx wrangler versions deploy '<version-id>@100%' --config wrangler.jsonc
 
 將 `<version-id>` 換成上傳指令回傳的版本 ID。版本 URL 可能共用正式環境的資料來源。驗收時使用合成日記與隔離的測試資料，避免對正式帳號資料寫入測試內容。[Cloudflare 版本與發布文件](https://developers.cloudflare.com/workers/versions-and-deployments/)
 
-切換後以正式網域驗證首頁、使用說明與未登入時的路由。用測試帳號確認登入、日記列表與登出流程。發現異常時，可在 Cloudflare Workers & Pages 核對目前版本與自訂網域。
+切換後以正式網域驗證首頁與使用說明。未登入時，日記 API 應回傳 `401`，而受保護的前端頁面會顯示公開介紹。用測試帳號確認登入、日記列表與登出流程。發現異常時，可在 Cloudflare Workers & Pages 核對目前版本與自訂網域。[正式站系統架構圖](architecture.md#正式站系統架構圖)
 
 ## 正式模型與資料庫
 

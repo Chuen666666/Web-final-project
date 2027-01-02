@@ -41,12 +41,14 @@
 | `GET /api/v1/diaries/older-analyses` | 回傳目前帳號已使用舊世代分析的日記 ID、日記版本與下一頁游標 `after` |
 | `POST /api/v1/diaries/{id}/analyses` | 儲存瀏覽器結果 `{version, emotion_id, model_version, taxonomy_version, model_generation, emotion_scores}`，或用 `{version, failed: true}` 記錄尚未成功的分析 |
 
+分頁端點回傳 `entries` 與 `after`。最後一頁的 `after` 為 `null`，其餘頁面請原樣傳回上一個 `after`。`history` 額外回傳整個帳號的 `summary`，不受該頁篩選條件限制。
+
 ## 請求與狀態
 
 - 伺服器驗證 ID token 所屬 Firebase 專案並以帳號 UID 限制每筆查詢與更新。私人回應禁止快取。
-- 建立與修改以 `application/json` 傳送 `entry_date`、`body` 和選填的 `title`。日期格式為 `YYYY-MM-DD`。修改、刪除及寫入分析都需帶上目前的 `version`。
+- 建立與修改以 `application/json` 傳送 `entry_date`、`body` 和選填的 `title`。日期格式為 `YYYY-MM-DD`。去除首尾空白後，內文須有內容且最多 5,000 個 UTF-16 單位，標題最多 80 個。請求本文最多 32,768 bytes。修改、刪除及寫入分析都需帶上目前的 `version`。
 - 網站的日記列表每篇只傳前 110 個字元與主要情緒。17 類分數在單篇詳情提供。開啟日記或編輯時才請求完整內文。`history` 依日記日期、建立時間與識別碼降冪排序，下一頁沿用回應提供的游標。整體情緒概覽涵蓋登入帳號全部日記。
-- 瀏覽器在裝置內分析，伺服器核對模型與標籤集版本、分數格式，以及主要情緒是否與最高分相符。分析中是分頁內的暫時狀態，失敗後可重試。
+- 瀏覽器在裝置內分析，伺服器核對模型與標籤集版本、分數格式，以及主要情緒是否與最高分相符。`pending` 是分頁內暫時狀態，`unclassified` 是彙整時使用的分類。D1 儲存 `not_requested`、`failed` 與 `succeeded`。
 - 儲存新日記或修訂版後，前端會自動分析。重判已有結果的日記時傳 `previous_analysis_id`，舊資料尚未有分析 ID 時傳 `null`。Worker 核對日記版本和前次分析 ID，成功後才替換該筆結果。
 
 版本衝突回傳 HTTP `409`，並以 JSON 的 `code` 標示原因。
@@ -57,12 +59,16 @@
 | `stale_analysis` | 重新取得最新結果與 `analysis_id`，避免覆蓋其他分頁完成的分析 |
 | `model_outdated` | 重新載入網站以取得目前模型版本，再執行分析 |
 
+## 瀏覽器模型資產
+
+公開 `GET /models/manifest.json` 回傳資產路徑 `assets`、模型世代 `generation`、解壓後 ONNX 編碼器的 `sha256` 及分類層的 `head_sha256`。瀏覽器在 `/models/` 下下載版本化的資產，並檢查編碼器與分類層的雜湊。此路徑不傳送日記或分析內容。[正式站系統架構圖](architecture.md#正式站系統架構圖)
+
 ## 情緒比例口徑
 
 `GET /api/v1/diaries/summary` 按每篇主要情緒計算期間與月份的篇數比例。單篇模型分數與 [Python 的每日平均](model.md#每日平均情緒)各有獨立口徑。
 
 - 以日記的 `entry_date` 篩選。起訖日包含在範圍內，統計涵蓋整個範圍內的本人日記。
 - 分母為期間內、目前版本有有效主要情緒結果的日記篇數。同一篇若曾重新分析，使用最新的有效結果。每篇日記計入一次，`count` 為該情緒的篇數，`ratio` 為 `count / analyzed_count`。
-- 回傳 `total_diaries`、`analyzed_count` 及各未納入分母的狀態篇數。分母為零時回傳空分布，前端顯示尚未有可用的分析。
-- `trend` 回傳月份、該月有效結果數及各情緒的篇數與比例。日期範圍只涵蓋月內部分時，該月只計入指定日期。
+- 回傳 `total_diaries`、`analyzed_count`、`distribution` 與 `statuses`。`distribution` 按情緒列出 `id`、`name`、`count` 與 `ratio`。分母為零時回傳空分布。
+- `trend` 按月份升序回傳最近 24 個有有效結果的月份，包含 `month`、該月的 `analyzed_count` 與 `distribution`。只計入範圍內有有效結果的日記，沒有有效結果的月份不列入。
 - 統計使用一致的標籤集版本。若日後並存不同標籤集，先約定可比對的映射或分開呈現，再加總比例。刪除、待分析、失敗、未判定和過期結果皆依其狀態處理。

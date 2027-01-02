@@ -112,7 +112,7 @@ python -m scripts.export_browser_model data/model-assets
 
 匯出器使用已驗證的 V2 ZIP，產出 ONNX、可傳輸的 gzip 版、分類層 JSON 及分詞器檔案。補上發行版使用的 ONNX Runtime Web、JavaScript 分詞器與授權檔後，用同一組合成案例執行 [Chromium 評估器](../evaluation/evaluate-diary.mjs) 及 Python `predict_emotion()`，比較逐筆主要情緒和 17 類分數。在新[版本化資產路徑](deployment.md#正式模型與資料庫)部署時更新雜湊、版本與世代。
 
-本機和正式站的 `emotion_id` 都依 `taxonomy_version` 解讀。既有結果可以和新結果一起統計主要情緒。每篇分數依該次實際推論顯示。
+本機和正式站的 `emotion_id` 都依 `taxonomy_version` 解讀。既有結果可以和新結果一起統計主要情緒。第 3 代分析結果保存 17 類分數，只有主要情緒的舊結果可重新分析，再在詳情查看分數。[瀏覽器模型載入流程](architecture.md#正式站系統架構圖)
 
 ## 自行微調與匯出
 

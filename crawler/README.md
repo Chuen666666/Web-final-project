@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `chinese-medd` | [Chinese Multi-Emotion Dialogue Dataset](https://huggingface.co/datasets/Johnson8187/Chinese_Multi-Emotion_Dialogue_Dataset)：4,159 則繁體中文短句，附 8 類情緒標籤（平淡、開心、關切、憤怒、驚奇、悲傷、厭惡、疑問） | MIT，固定在版本 `f3854f9` |
 
-這份資料是對話句，不是日記，內容包含日常對話、電影對白和 AI 生成句。原有的 8 類標籤寫入 `label`，要對應到平台的 5 類情緒時，由標註組另外決定對照方式。使用時註明出處：Lin, Cheng-Yen (2024), Chinese Multi-Emotion Dialogue Dataset (Chinese-MEDD), Hugging Face。
+資料包含日常對話、電影對白與 AI 生成句。爬蟲將來源的 8 種標籤原樣寫入 `label`。網站使用 17 類 MacBERT V2 標籤，兩套分類未設定轉換規則。引用資料來源時註明 Lin, Cheng-Yen（2024），Chinese Multi-Emotion Dialogue Dataset（Chinese-MEDD），Hugging Face。[網站情緒標籤](../docs/model.md#情緒標籤)
 
 ## 使用方式
 
@@ -20,8 +20,8 @@
 pip install -r requirements.txt
 
 python -m crawler --sources crawler/sources.json
-python -m crawler --sources crawler/sources.json --source my-source --batch 2026-12-10
-python -m crawler --sources crawler/sources.json --source my-source --limit 5 -o data/test/try.jsonl
+python -m crawler --sources crawler/sources.json --source chinese-medd --batch 2026-12-10
+python -m crawler --sources crawler/sources.json --source chinese-medd --limit 5 -o data/test/try.jsonl
 ```
 
 依資料 repo 的規定，每個來源的原始輸出寫到 `../WebFinalProject_TrainingData/raw/<來源 id>/<批次>.jsonl`，資料 repo 的 Git 會忽略 `raw/`。新批次會略過同一來源先前批次已蒐集的日記，所以每個批次只放新內容。找不到資料 repo 時爬蟲直接報錯，不會另外建立資料夾。試爬可用 `-o` 寫到主專案的 `data/`，該目錄已加入 `.gitignore`，練習網站等測試輸出不要放進 `raw/`。原始輸出經前處理組清理、去識別並確認可分享後，才會放進資料 repo 的 `processed/vNNN/`。
@@ -36,7 +36,7 @@ python -m crawler --sources crawler/sources.json --source my-source --limit 5 -o
 | `--interval` | 同一網站兩次請求的最小間隔秒數（預設 1） |
 | `-o` | 改成所有來源寫到同一個檔案，用於試爬；這時不讀取先前批次 |
 
-結束時會印出每個來源新增、已蒐集過、內容重複、失敗的則數。全部失敗且沒有新增時，結束碼為 1，排程可以依此判斷要不要通知。
+結束時會印出各來源的新增、跳過、重複、失敗筆數和入口讀取失敗數。有任何失敗且沒有新增資料時，結束碼為 1。只遇到重複資料時可正常結束。
 
 ## 來源設定
 
@@ -96,7 +96,8 @@ python -m crawler --sources crawler/sources.json --source my-source --limit 5 -o
 ## 測試
 
 ```bash
-python -m unittest discover -s tests
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests/test_crawler.py
 ```
 
 測試使用合成日記與假的 HTTP session，不會連到真實網站。
