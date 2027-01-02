@@ -1,15 +1,15 @@
 # 日記情緒模型與評估
 
-目標是依日記文字辨識其中表達的情緒。情緒標籤供個人回顧及就診討論。對使用者健康狀況的評估與醫療處置，由醫師依專業判斷決定。
+MacBERT V2 將日記文字分類為 17 種情緒，供個人回顧及就診討論。以下說明模型取得方式、輸出欄位、訓練設定與兩種執行環境的交付方式。健康評估與醫療處置由醫師依專業判斷決定。
 
-[本機 V2 評估](model-evaluation.md#本機-v2-評估)使用 Python 做全文分類。[正式站評估](model-evaluation.md#瀏覽器模型評估)使用瀏覽器的 ONNX 模型。兩者共用標籤，推論方式和測試資料各自獨立。
+Python 與瀏覽器共用 V2 分類層與標籤。Python 直接載入微調後的 MacBERT，瀏覽器使用 ONNX INT8 編碼器。兩者分別報告模型評估及適用範圍。[模型評估紀錄](model-evaluation.md)
 
 ## 微調模型交接
 
 安裝 `requirements-ml.txt` 後，從專案根目錄執行 `uv run --no-project python -m examples.model_demo`。微調版推論無須登入 GitHub 或取得私有訓練資料庫的權限。
 
 1. `data/v002-va-5e-6/` 已包含所需五個檔案時直接載入。若要離線安裝，將原始 ZIP 放到 `data/`，保留檔名後再執行。
-2. 首次安裝或升級舊版六檔快取且沒有新版 ZIP 時，下載器會從[主專案公開 Release](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-v002-5e-6-context-v2-r2) 取得 `v002-va-5e-6-context-v2-ea8a7c0eff0f-r2.zip`（約 380 MB）。安裝前會驗證檔案大小和 SHA-256，再解壓到 Git 忽略的 `data/v002-va-5e-6/`。首次安裝預留約 800 MB 空間。
+2. 需要安裝或升級且本機沒有 ZIP 時，下載器會從[公開 Release](https://github.com/Chuen666666/Web-final-project/releases/tag/vad-v002-5e-6-context-v2-r2) 取得 `v002-va-5e-6-context-v2-ea8a7c0eff0f-r2.zip`（約 380 MB）。安裝前會驗證檔案大小和 SHA-256，再解壓到 Git 忽略的 `data/v002-va-5e-6/`。首次安裝預留約 800 MB 空間。
 3. 設定 `HF_HUB_OFFLINE=1` 可禁止模型下載。明確指定 `EmotionModel.from_finetuned(directory)` 只讀該路徑。
 
 遇到 404 時，請確認主專案的 Release 已公開發佈、標籤為 `vad-v002-5e-6-context-v2-r2`，並且附件名稱完全相符。請使用原始 ZIP，重新壓縮會改變雜湊。若檔案損毀或缺漏且無法自動升級，請先備份並移開該目錄再重試。下載器不會覆寫這些檔案或改用原始模型。更新版本時同步修改[下載器](../inference/model_release.py)的標籤、檔名、大小和 SHA-256，並為新版本使用獨立快取目錄。公開發佈前請確認權重的散布授權，請勿附加訓練資料。
@@ -104,7 +104,7 @@ for day in analyzer.analyze_daily_emotions(entries):
 
 正式站的第 3 代在 WASM 執行 MacBERT V2 的 ONNX INT8 編碼器。編碼器輸出指定層的有效 token 向量加總。瀏覽器彙整分塊後，套用同一份中心、L2 正規化與分類層，再將內文和標題的 Softmax 分數按 85% 和 15% 合併。超長單句在瀏覽器按 token 切塊。Python 使用文字邊界切割後重新分詞。量化和分塊都可能造成輸出差異，驗證方式見[模型評估](model-evaluation.md)。
 
-重新匯出時，在模型環境安裝 `requirements-ml.txt`、`onnx` 和 `onnxruntime`，並執行：
+重新匯出時，在模型環境安裝 `requirements-ml.txt`、`onnx` 和 `onnxruntime`，再執行匯出程式。
 
 ```sh
 python -m scripts.export_browser_model data/model-assets
